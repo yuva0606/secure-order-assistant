@@ -1,0 +1,15 @@
+spring:
+  ai:
+    model:
+      chat: openai
+    openai:
+      base-url: https://api.groq.com/openai/v1
+      api-key: ${GROQ_API_KEY}
+      chat:
+        model: openai/gpt-oss-20b
+        replay-reasoning-content: false
+  datasource:
+    url: jdbc:h2:mem:secureorderdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:

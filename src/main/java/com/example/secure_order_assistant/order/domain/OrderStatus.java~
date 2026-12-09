@@ -1,0 +1,4 @@
+package com.example.secure_order_assistant.order.domain;
+
+public enum OrderStatus {
+}
