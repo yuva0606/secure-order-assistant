@@ -1,4 +1,0 @@
-package com.example.secure_order_assistant.user;
-
-public record User() {
-}
