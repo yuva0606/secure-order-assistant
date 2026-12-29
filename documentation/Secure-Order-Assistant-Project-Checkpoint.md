@@ -1,17 +1,32 @@
 # Secure Order Assistant — Project Checkpoint
 
-**Checkpoint date:** 28 December 2026  
+**Checkpoint date:** 29 December 2026  
 **Purpose:** Source-of-truth handoff for continuing implementation without relying on a long chat history.
 
 > **Current-state rule:** Section 0 is the latest verified project state and supersedes conflicting statements in the historical implementation notes below. The older sections are retained for useful design context, but any exact code/configuration detail must be checked against the current application source. The uploaded ZIPs are snapshots and may not include changes made after they were created.
 
 ---
 
-## 0. Latest implementation and verification update — 28 December 2026
+## 0. Latest implementation and verification update — 29 December 2026
 
-### 0.1 Current architecture
+### 0.1 Monorepo and frontend status
 
-The project now consists of three independently running Spring Boot applications:
+The repository has been reorganised as a monorepo. The current top-level structure is:
+
+```text
+secure-order-assistant/
+├── ai-host/              # Spring Boot AI Host (port 8080)
+├── identity-server/      # Spring Authorization Server / OIDC Provider (port 9000)
+├── order-mcp-server/     # Spring Boot MCP Server (port 8081)
+├── frontend/             # React + JavaScript + Vite (development server, normally port 5173)
+├── documentation/        # Project checkpoint and learning/architecture documents
+├── .gitattributes
+└── .gitignore
+```
+
+The initial React + Vite scaffold has been created under `frontend/`, its dependencies installed, and the development server successfully started on the office laptop. The scaffold is published on `main`. Frontend feature work will be developed on `feature/react-frontend` and reviewed before merging. The frontend does not yet implement the assistant UI or backend integration.
+
+The project now contains three independently running Spring Boot applications:
 
 | Application | Port | Responsibility |
 |---|---:|---|
@@ -227,7 +242,7 @@ The following test work was completed during the backend review.
 9. Explicit conversation creation is deferred until frontend integration.
 10. Review API error/response consistency, long-history pagination or bounds, and conversation rename/delete requirements if the frontend/product needs them.
 11. Review session ownership and lifecycle handling as the application evolves.
-12. Build the React frontend and integrate it with the AI Host as the backend-for-frontend/authentication boundary.
+12. Implement the React frontend and integrate it with the AI Host as the backend-for-frontend/authentication boundary. The initial Vite scaffold is now present under `frontend/`; feature implementation remains pending.
 
 ---
 
@@ -529,7 +544,9 @@ These are development-only in-memory users.
 
 ### React frontend
 
-- [ ] Create the React application and establish its folder structure.
+- [x] Create the React + JavaScript + Vite application under `frontend/` and publish the initial scaffold to `main`.
+- [x] Verify Node.js/npm and run the Vite development server successfully.
+- [ ] Implement the assistant page layout and component structure.
 - [ ] Decide and implement the browser-to-AI-Host communication and cookie/session strategy.
 - [ ] Keep the AI Host as the authentication boundary; do not expose MCP access tokens to React.
 - [ ] Integrate login and logout.
@@ -573,4 +590,4 @@ Working principles:
 9. Treat security and ownership checks as first-class requirements.
 10. Update this checkpoint after meaningful milestones.
 
-**Current next phase:** Prepare the backend documentation (learning notes and README), then begin the React frontend architecture and authentication integration.
+**Current next phase:** Implement the initial React assistant layout on `feature/react-frontend`. Use an AI-assisted workflow: the assistant writes the frontend code in small milestones; the learner reviews it, understands the relevant concepts and internals, tests the behaviour, and practises explaining the design and trade-offs for interviews. Keep the AI Host as the browser-facing backend and preserve the existing OAuth/MCP security boundaries.
