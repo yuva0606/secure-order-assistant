@@ -4,7 +4,7 @@ A secure, conversational order assistant built with Spring Boot, Spring AI and t
 
 The application allows an authenticated user to ask questions about their own orders. Spring AI enables the assistant to select and invoke order tools, while OAuth2/OIDC and the Order MCP Server enforce user identity and data isolation.
 
-> **Project status:** Backend implementation and verification are in progress/completed for the current read-only order-retrieval scope. The React frontend has not been started. This is a development project, not a production-ready deployment.
+> **Project status (29 December 2026):** The three Spring Boot applications are implemented and verified for the current read-only order-retrieval scope. A React + JavaScript + Vite frontend scaffold has been created under `frontend/`; feature implementation and backend integration are the next phase. This is a development project, not a production-ready deployment.
 
 ## Key capabilities
 
@@ -22,10 +22,11 @@ The current business scope is **read-only order retrieval**. Order cancellation 
 
 ## Architecture
 
-The project consists of three independently running Spring Boot applications.
+The backend consists of three independently running Spring Boot applications, with a separate React frontend.
 
 | Application | Local address | Responsibility |
 |---|---|---|
+| React frontend | `http://localhost:5173` | Browser UI, built with React, JavaScript and Vite; communicates only with the AI Host |
 | Secure Order Assistant (AI Host) | `http://localhost:8080` | Browser-facing backend, OAuth2 client/OIDC relying party, ChatClient, session memory, MCP client and conversation APIs |
 | Identity Server | `http://localhost:9000` | OAuth2 Authorization Server and OIDC Provider; authenticates users and issues tokens |
 | Order MCP Server | `http://localhost:8081` | MCP server, OAuth2 resource server, order tools and user-scoped order access |
@@ -35,6 +36,7 @@ The project consists of three independently running Spring Boot applications.
 ```text
                          Browser
                             |
+                            | React UI (`frontend/`)
                             | HTTP + AI Host session cookie
                             v
                  Secure Order Assistant
@@ -104,7 +106,8 @@ Install and configure:
 - JDK 25
 - Maven (or use each application's Maven Wrapper)
 - A Groq API key for the AI Host
-- The three application projects
+- Node.js 24 or a compatible supported release and npm
+- The three Spring Boot application projects
 
 Set the Groq API key in the environment before starting the AI Host:
 
@@ -175,6 +178,18 @@ The AI Host runs on `http://localhost:8080`.
 Open the AI Host in a browser. If the user is not authenticated, the application starts the OIDC login flow through the Identity Server.
 
 > The commands above assume the Maven Wrapper is present in each application's project directory. Confirm the current project layout before running them; the uploaded ZIPs are development snapshots and may not contain the latest source changes.
+
+### 4. React frontend
+
+From the repository root, run the frontend development server:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Vite normally serves the UI at `http://localhost:5173`. The browser communicates with the AI Host; it must not call the Order MCP Server directly or handle OAuth access/refresh tokens. The frontend scaffold currently uses React 19, Vite 8 and JavaScript. See [Secure-Order-Assistant-Frontend-Plan.md](Secure-Order-Assistant-Frontend-Plan.md) for the implementation milestones and learning approach.
 
 ## Configuration overview
 
@@ -275,7 +290,7 @@ This project is still a development implementation. Important known limitations 
 - Refresh-token expiry/failure and explicit logout/revocation behaviour need further testing.
 - AI Host CSRF protection needs review before production, especially for cookie-authenticated state-changing requests.
 - Endpoint exposure, security configuration and logging levels need production review.
-- The React frontend has not yet been built.
+- The React frontend currently contains the initial Vite scaffold; chat, conversation management and authentication UI are not implemented yet.
 - Order cancellation and other state-changing order operations are not implemented.
 
 Never log credentials, authorization codes, access tokens or refresh tokens. Do not treat the current development configuration or sample data as production-ready.
@@ -296,6 +311,5 @@ The following documents explain the implementation in more depth:
 
 1. Complete backend learning documentation.
 2. Update and review the README and supporting documents for consistency.
-3. Design and build the React frontend.
-4. Integrate browser login, chat, conversation navigation and session handling with the AI Host.
-5. Continue backend hardening, persistence and deployment work.
+3. Implement the React assistant UI and integrate browser login, chat, conversation navigation and session handling with the AI Host.
+4. Continue backend hardening, persistence and deployment work.
