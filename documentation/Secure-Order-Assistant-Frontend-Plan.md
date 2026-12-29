@@ -1,6 +1,6 @@
 # Secure Order Assistant — React Frontend Plan
 
-**Status:** Active implementation plan — environment and Vite scaffold completed  
+**Status:** Active implementation plan — environment, Vite scaffold and initial dark UI completed  
 **Created:** 29 December 2026  
 **Purpose:** Keep implementation focused while learning React concepts as they become necessary.
 
@@ -54,7 +54,7 @@ Working rules:
 - Discuss meaningful alternatives and why they were not selected; avoid unnecessary theoretical detours.
 - The learner reviews the changes, runs the application and asks questions. Do not treat generated code as understood merely because it works.
 - Test each milestone before moving forward.
-- Add concepts, project examples, common confusions and interview revision prompts to `Secure-Order-Assistant-React-Learning-Notes.md`.
+- Add concepts, project examples, common confusions and interview revision prompts to `documentation/frontend/Secure-Order-Assistant-React-Learning-Notes.md`.
 - Include interview-style questions after significant concepts so the learner can practise explaining them without relying on the code in front of them.
 - Investigate rabbit holes immediately only when they block the current task or affect security/correctness. Otherwise, park them.
 - Use a Git feature branch for implementation and submit changes for review before merging into `main`.
@@ -77,6 +77,7 @@ Do not add Redux, Zustand, TypeScript, a component library, or other dependencie
 - [x] Create `frontend/` using Vite's React JavaScript template.
 - [x] Install the generated dependencies and run the starter application successfully.
 - [x] Publish the initial frontend scaffold to `main`.
+- [x] Create the initial dark-themed assistant UI on `feature/react-frontend`.
 
 The current scaffold uses React `19.3.1`, React DOM `19.3.1`, Vite `8.4.5` and Oxlint `1.98.0` as recorded in `frontend/package.json`.
 
@@ -84,10 +85,11 @@ The current scaffold uses React `19.3.1`, React DOM `19.3.1`, Vite `8.4.5` and O
 
 **Exit condition:** The app runs locally, and we can explain how the browser loads and mounts it.
 
-### Milestone 1 — Structure and layout
-- [ ] Create the initial assistant page layout.
-- [ ] Split the UI into small components.
-- [ ] Add basic CSS.
+### Milestone 1 — Structure and layout (in progress)
+- [x] Create the initial assistant page layout and dark visual theme.
+- [x] Extract the sidebar and shared icon into separate components.
+- [ ] Continue splitting meaningful UI areas into components where it improves clarity.
+- [x] Add responsive CSS for the initial layout.
 
 **Learn:** Components, JSX, composition, props, one-way data flow, CSS organisation.
 
@@ -213,7 +215,7 @@ Do not guess DTO fields, response shapes, HTTP statuses, error formats, or the d
 
 ## 8. React learning notes
 
-Maintain `Secure-Order-Assistant-React-Learning-Notes.md`. For each concept, capture:
+Maintain `documentation/frontend/Secure-Order-Assistant-React-Learning-Notes.md`. For each concept, capture:
 
 1. **Problem:** What were we trying to solve?
 2. **Concept:** Which React/browser concept applies?
@@ -231,10 +233,16 @@ secure-order-assistant/
 ├── ai-host/                      # AI Host
 ├── identity-server/              # Identity Server
 ├── order-mcp-server/             # Order MCP Server
-├── frontend/                     # React + JavaScript + Vite
+├── frontend/
+│   └── src/
+│       ├── components/
+│       │   ├── common/
+│       │   └── sidebar/
+│       └── App.jsx
 ├── documentation/
+│   ├── frontend/
+│   │   └── Secure-Order-Assistant-React-Learning-Notes.md
 │   ├── Secure-Order-Assistant-Project-Checkpoint.md
-│   ├── Secure-Order-Assistant-React-Learning-Notes.md
 │   └── ...backend learning notes
 └── README.md
 ```
@@ -256,4 +264,4 @@ At the end of each meaningful session:
 - Update the project checkpoint if architecture, API contracts, security behaviour or verified functionality changes.
 - State the next single task.
 
-**Starting point:** Milestone 1 — implement the initial assistant page layout and component structure in `frontend/`.
+**Starting point:** Milestone 1 — continue extracting the UI into meaningful components, then implement local chat interaction.
