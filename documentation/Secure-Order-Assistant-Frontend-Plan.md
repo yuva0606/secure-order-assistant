@@ -1,6 +1,6 @@
 # Secure Order Assistant — React Frontend Plan
 
-**Status:** Initial plan  
+**Status:** Active implementation plan — environment and Vite scaffold completed  
 **Created:** 29 December 2026  
 **Purpose:** Keep implementation focused while learning React concepts as they become necessary.
 
@@ -43,18 +43,21 @@ Security rules:
 
 ## 3. Learning approach
 
-We will not reread all React documentation before starting. Learn concepts when the current feature requires them.
+Use an AI-assisted implementation workflow: the assistant handles most frontend coding, while the learner focuses on understanding the concepts, architecture, trade-offs, security and runtime behaviour well enough to explain the implementation independently in interviews.
 
-**Learning loop:** Understand → Implement → Test → Inspect internals → Take notes → Move forward.
+**Learning loop:** Understand the goal and design → AI implements → Review the code and reasoning → Test → Inspect internals → Take notes and practise explaining → Move forward.
 
 Working rules:
-- Work on one small feature/concept at a time.
-- Explain the concept before applying it.
-- Explain relevant internals: rendering, state updates, data flow, effects and browser requests.
-- Prefer small changes and experiments over generating the whole app at once.
-- Test each milestone before moving on.
-- Add concepts and project examples to `Secure-Order-Assistant-React-Learning-Notes.md`.
+- Implement one feature or cohesive milestone at a time; avoid generating the entire application in one pass.
+- Before or alongside each implementation, explain what is being built, why the approach is suitable, and how it works internally.
+- Explain relevant internals: React rendering, state updates, component/data flow, effects, browser requests, JavaScript runtime behaviour and security boundaries.
+- Discuss meaningful alternatives and why they were not selected; avoid unnecessary theoretical detours.
+- The learner reviews the changes, runs the application and asks questions. Do not treat generated code as understood merely because it works.
+- Test each milestone before moving forward.
+- Add concepts, project examples, common confusions and interview revision prompts to `Secure-Order-Assistant-React-Learning-Notes.md`.
+- Include interview-style questions after significant concepts so the learner can practise explaining them without relying on the code in front of them.
 - Investigate rabbit holes immediately only when they block the current task or affect security/correctness. Otherwise, park them.
+- Use a Git feature branch for implementation and submit changes for review before merging into `main`.
 
 ## 4. Initial technology choices
 
@@ -68,11 +71,14 @@ Do not add Redux, Zustand, TypeScript, a component library, or other dependencie
 
 ## 5. Milestones
 
-### Milestone 0 — Environment and setup
-- [ ] Check Node.js and npm versions.
-- [ ] Inspect the existing repository root.
-- [ ] Create `secure-order-assistant-ui/` using Vite's React template.
-- [ ] Run the starter app and inspect its files.
+### Milestone 0 — Environment and setup (completed)
+- [x] Check Node.js and npm versions (office laptop: Node.js `v24.24.0`, npm `11.21.3`).
+- [x] Inspect the existing monorepo root.
+- [x] Create `frontend/` using Vite's React JavaScript template.
+- [x] Install the generated dependencies and run the starter application successfully.
+- [x] Publish the initial frontend scaffold to `main`.
+
+The current scaffold uses React `19.3.1`, React DOM `19.3.1`, Vite `8.4.5` and Oxlint `1.98.0` as recorded in `frontend/package.json`.
 
 **Learn:** Node.js vs npm, Vite, `package.json`, npm scripts, `index.html`, JSX, `main.jsx`, `App.jsx`, React mounting.
 
@@ -222,10 +228,10 @@ Keep notes focused on concepts and reasoning, not a line-by-line copy of the app
 
 ```text
 secure-order-assistant/
-├── secure-order-assistant/       # AI Host
-├── order-mcp-server/             # Order MCP Server
+├── ai-host/                      # AI Host
 ├── identity-server/              # Identity Server
-├── secure-order-assistant-ui/    # React + Vite
+├── order-mcp-server/             # Order MCP Server
+├── frontend/                     # React + JavaScript + Vite
 ├── documentation/
 │   ├── Secure-Order-Assistant-Project-Checkpoint.md
 │   ├── Secure-Order-Assistant-React-Learning-Notes.md
@@ -250,4 +256,4 @@ At the end of each meaningful session:
 - Update the project checkpoint if architecture, API contracts, security behaviour or verified functionality changes.
 - State the next single task.
 
-**Starting point:** Milestone 0 — check Node.js/npm, inspect the repository root, then create and run the Vite React application.
+**Starting point:** Milestone 1 — implement the initial assistant page layout and component structure in `frontend/`.
