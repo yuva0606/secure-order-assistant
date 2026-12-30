@@ -162,7 +162,18 @@ function App() {
     async function loadConversations() {
       try {
         setConversationsLoading(true)
-        await refreshConversations(controller.signal)
+        const data = await refreshConversations(controller.signal)
+        const requestedConversationId = new URLSearchParams(window.location.search).get('conversationId')
+
+        if (requestedConversationId && data.some(
+          (conversation) => conversation.conversationId === requestedConversationId,
+        )) {
+          setSelectedConversationId(requestedConversationId)
+        } else if (requestedConversationId) {
+          const url = new URL(window.location.href)
+          url.searchParams.delete('conversationId')
+          window.history.replaceState({}, '', url)
+        }
       } catch (error) {
         if (error.name === 'AuthenticationRequiredError') {
           window.location.assign('/oauth2/authorization/identity-server')
@@ -220,8 +231,20 @@ function App() {
     return () => controller.abort()
   }, [selectedConversationId])
 
+  function handleSelectConversation(conversationId) {
+    setSelectedConversationId(conversationId)
+
+    const url = new URL(window.location.href)
+    url.searchParams.set('conversationId', conversationId)
+    window.history.pushState({}, '', url)
+  }
+
   function handleNewChat() {
     setSelectedConversationId(null)
+
+    const url = new URL(window.location.href)
+    url.searchParams.delete('conversationId')
+    window.history.pushState({}, '', url)
     setConversationMessages([])
     setDraftMessages([])
     setDraftConversationId(null)
@@ -300,7 +323,7 @@ function App() {
         isLoading={conversationsLoading}
         error={conversationsError}
         selectedConversationId={selectedConversationId}
-        onSelectConversation={setSelectedConversationId}
+        onSelectConversation={handleSelectConversation}
         onNewChat={handleNewChat}
       />
       <main className="chat-workspace">
