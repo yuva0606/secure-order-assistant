@@ -1,11 +1,16 @@
 .app-shell {
   display: flex;
-  min-height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
   width: 100%;
   background: var(--surface);
 }
 
 .sidebar {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
   width: 276px;
   flex: 0 0 276px;
   display: flex;
@@ -85,7 +90,7 @@
 .user-details strong { color: var(--ink); font-size: 12px; font-weight: 650; }
 .user-details span { color: var(--faint); font-size: 11px; }
 
-.chat-workspace { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 100vh; background: var(--surface); }
+.chat-workspace { display: flex; flex: 1; flex-direction: column; width: 0; height: 100%; min-width: 0; min-height: 0; overflow: hidden; background: var(--surface); }
 .workspace-header { display: flex; align-items: center; justify-content: space-between; height: 65px; padding: 0 34px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .workspace-title { color: var(--ink); font-size: 13px; font-weight: 600; }
 .connection-status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
@@ -93,7 +98,7 @@
 .mobile-brand { display: none; align-items: center; gap: 8px; color: var(--ink); font-size: 15px; font-weight: 700; }
 .mobile-brand .brand-mark { width: 30px; height: 30px; border-radius: 9px; }
 
-.chat-content { display: flex; flex: 1; align-items: center; justify-content: center; padding: 48px 28px 24px; }
+.chat-content { display: flex; flex: 1; min-height: 0; align-items: stretch; justify-content: center; overflow-y: auto; overscroll-behavior: contain; padding: 48px 28px 24px; }
 .welcome-panel { width: min(100%, 590px); margin: auto; text-align: center; }
 .welcome-icon { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 22px; border: 1px solid var(--line-strong); border-radius: 17px; color: var(--brand); background: var(--panel); box-shadow: 0 5px 18px #00000020; }
 .eyebrow { margin: 0 0 13px; color: var(--brand); font-size: 10px; font-weight: 750; letter-spacing: 1.5px; }
@@ -137,8 +142,9 @@
   flex-direction: column;
   gap: 22px;
   width: min(100%, 720px);
-  margin: auto;
+  margin: 0 auto;
   align-self: stretch;
+  flex: 0 0 auto;
   padding: 12px 0 30px;
 }
 
