@@ -401,3 +401,35 @@ The learner's explanations were reviewed:
 4. How does React preserve state between renders?
 5. Why should we avoid mutating an array or object stored in state?
 6. When should we use the functional updater form of a state setter?
+
+
+### Learning checkpoint: state ownership and message composer
+
+The learner's explanations were reviewed:
+
+1. **State ownership:** Correct. Both the composer and message display need access to the messages, so the state is owned by their common parent, `App`. This is called lifting state up. More precisely, the composer needs the draft `message` value and setter callback, while the message display needs the submitted `messages` collection.
+2. **Callback props:** Correct. `App` passes `setMessage` as the `onMessageChange` prop. The composer calls it from the input's `onChange` handler with `event.target.value`. The child does not need to own the state to request an update.
+3. **Immutable updates:** Correct. We create a new array rather than mutating the existing state array. This keeps state updates predictable and gives React a new reference to work with.
+
+**Important distinction: direct value versus functional updater**
+
+This is also a valid update:
+
+```jsx
+setMessages([...messages, { id: crypto.randomUUID(), content }]);
+```
+
+It creates a new array using the `messages` snapshot from the current render. For a simple single update in this submit handler, it would normally work.
+
+The implemented version is:
+
+```jsx
+setMessages(previousMessages => [
+  ...previousMessages,
+  { id: crypto.randomUUID(), content },
+]);
+```
+
+Here React supplies the pending previous state to the updater. This is the safer and more robust choice whenever the next state depends on the previous state, particularly when multiple updates may be queued before another render. It avoids calculating from a potentially stale render snapshot.
+
+**Key takeaway:** Both forms are immutable. The difference is not immutability; it is where the previous value comes from. The direct form uses the current render's `messages` snapshot, while the functional form receives the pending previous state from React.
