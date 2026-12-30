@@ -997,3 +997,41 @@ After installing dependencies:
 4. Why is Markdown rendering in a separate reusable component?
 5. Why do we keep raw HTML parsing disabled?
 6. Why does the table need a horizontally scrollable wrapper?
+
+
+## 11. Handling chat request failures safely
+
+### Distinguishing failure types
+
+The API module now centralises HTTP and network handling in `fetchResponse`. This keeps the three API functions consistent.
+
+- A **401 response** becomes an `AuthenticationRequiredError`. The app starts the OAuth2 login flow.
+- A **network failure** (a rejected fetch represented by a `TypeError`) becomes a `NetworkError` with a connection-oriented message.
+- Other **non-2xx HTTP responses** become an `ApiError` containing the HTTP status.
+- A **5xx response** receives a server-error message, while **429** tells the user to wait before trying again.
+- An **AbortError** is rethrown unchanged. Aborting an obsolete request is expected control flow, not a failure to show to the user.
+
+The API module does not attempt to parse arbitrary server error bodies. Those bodies may be plain text, JSON, or an HTML error page, so the frontend uses stable, user-facing messages instead of displaying potentially confusing implementation details.
+
+### Preserve the user's message after a failed send
+
+The chat handler adds a user message optimistically before the server responds. If the request fails, the app now removes that unconfirmed message from the visible transcript and restores its text to the composer.
+
+This avoids showing the same text both as a chat message and in the input box. The user can review or edit the text before taking another action.
+
+### Why there is no automatic retry
+
+A network failure does not prove that the server did not process the POST request. For example, the AI Host might finish processing the message but the response could be lost before it reaches the browser.
+
+Automatically retrying could therefore create a second chat turn. The UI warns the user that the request may have reached the server and recommends checking conversation history before sending again. This is a cautious user experience, not a guarantee of exactly-once processing.
+
+A stronger future solution would add server-side idempotency: the browser would send a unique request ID, and the backend would store and recognise that ID so the same logical submission could not be processed twice.
+
+### Learner checkpoint
+
+1. Why does `fetch` rejecting with a `TypeError` differ from receiving an HTTP 500 response?
+2. Why should an `AbortError` not be displayed as a normal failure?
+3. Why does the API layer centralise response handling?
+4. Why is a 401 handled differently from a 403 or 500?
+5. Why can a failed browser request still have been processed by the server?
+6. What problem would a server-side idempotency key solve?
