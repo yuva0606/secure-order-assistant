@@ -316,7 +316,18 @@ function App() {
         setConversationMessages((previous) => [...previous, assistantMessage])
       }
 
-      await refreshConversations()
+      // Refreshing the sidebar is a separate operation. If it fails, the
+      // successful chat response must not be treated as a failed submission.
+      try {
+        await refreshConversations()
+      } catch (refreshError) {
+        if (refreshError.name === 'AuthenticationRequiredError') {
+          window.location.assign('/oauth2/authorization/identity-server')
+          return
+        }
+
+        setConversationsError('Your reply was received, but the conversation list could not be refreshed.')
+      }
     } catch (error) {
       if (error.name === 'AuthenticationRequiredError') {
         window.location.assign('/oauth2/authorization/identity-server')
