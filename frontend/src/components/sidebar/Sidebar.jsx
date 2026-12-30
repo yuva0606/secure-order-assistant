@@ -6,6 +6,7 @@ export default function Sidebar({
   error,
   selectedConversationId,
   onSelectConversation,
+  onNewChat,
 }) {
   return (
     <aside className="sidebar">
@@ -17,13 +18,13 @@ export default function Sidebar({
         </button>
       </div>
 
-      <button className="new-chat-button">
+      <button className="new-chat-button" type="button" onClick={onNewChat}>
         <Icon name="plus" size={18} />
         <span>New chat</span>
         <span className="shortcut">⌘ K</span>
       </button>
 
-      <button className="search-button">
+      <button className="search-button" type="button">
         <Icon name="search" size={18} />
         <span>Search conversations</span>
       </button>
@@ -31,14 +32,10 @@ export default function Sidebar({
       <div className="history-section">
         <p className="section-label">YOUR WORKSPACE</p>
 
-        {isLoading && (
-          <div className="history-message">Loading conversations...</div>
-        )}
+        {isLoading && <div className="history-message">Loading conversations...</div>}
 
         {!isLoading && error && (
-          <div className="history-message history-error" role="alert">
-            {error}
-          </div>
+          <div className="history-message history-error" role="alert">{error}</div>
         )}
 
         {!isLoading && !error && conversations.length === 0 && (
