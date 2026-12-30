@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
 import {
   getConversationMessages,
@@ -65,6 +65,12 @@ function WelcomePanel({ onChooseSuggestion }) {
 }
 
 function MessageList({ messages, isSending }) {
+  const bottomRef = useRef(null)
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [messages, isSending])
+
   return (
     <div className="message-list" aria-live="polite">
       {messages.map((message) => {
@@ -92,6 +98,7 @@ function MessageList({ messages, isSending }) {
           </div>
         </div>
       )}
+      <div ref={bottomRef} aria-hidden="true" />
     </div>
   )
 }
