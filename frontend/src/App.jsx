@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
+import { getConversations } from './api/conversations'
 import Icon from './components/common/Icon'
 import Sidebar from './components/sidebar/Sidebar'
 
@@ -108,6 +109,35 @@ function MessageComposer({ message, onMessageChange, onSubmit }) {
 function App() {
   const [message, setMessage] = useState('')
   const [messages, setMessages] = useState([])
+  const [conversations, setConversations] = useState([])
+  const [conversationsLoading, setConversationsLoading] = useState(true)
+  const [conversationsError, setConversationsError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadConversations() {
+      try {
+        setConversationsLoading(true)
+        setConversationsError('')
+
+        const data = await getConversations(controller.signal)
+        setConversations(data)
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          setConversationsError(error.message)
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setConversationsLoading(false)
+        }
+      }
+    }
+
+    loadConversations()
+
+    return () => controller.abort()
+  }, [])
 
   function handleSubmit(event) {
     event.preventDefault()
@@ -124,12 +154,16 @@ function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar />
+      <Sidebar
+        conversations={conversations}
+        isLoading={conversationsLoading}
+        error={conversationsError}
+      />
       <main className="chat-workspace">
         <header className="workspace-header">
           <div className="mobile-brand"><span className="brand-mark"><Icon name="package" size={19} /></span> Orderly</div>
           <span className="workspace-title">New conversation</span>
-          <div className="connection-status"><span /> Local demo</div>
+          <div className="connection-status"><span /> API connected</div>
         </header>
         <section className="chat-content" aria-label="Conversation">
           {messages.length === 0 ? <WelcomePanel /> : <MessageList messages={messages} />}
