@@ -1,6 +1,12 @@
 import Icon from '../common/Icon'
 
-export default function Sidebar({ conversations, isLoading, error }) {
+export default function Sidebar({
+  conversations,
+  isLoading,
+  error,
+  selectedConversationId,
+  onSelectConversation,
+}) {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -46,7 +52,12 @@ export default function Sidebar({ conversations, isLoading, error }) {
           <ul className="conversation-list">
             {conversations.map((conversation) => (
               <li key={conversation.conversationId}>
-                <button className="conversation-item" type="button">
+                <button
+                  className={`conversation-item ${selectedConversationId === conversation.conversationId ? 'conversation-item-active' : ''}`}
+                  type="button"
+                  onClick={() => onSelectConversation(conversation.conversationId)}
+                  aria-current={selectedConversationId === conversation.conversationId ? 'page' : undefined}
+                >
                   <Icon name="message" size={17} />
                   <span>{conversation.title || 'New conversation'}</span>
                 </button>
