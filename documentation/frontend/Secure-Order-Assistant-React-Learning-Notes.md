@@ -241,3 +241,163 @@ The following explanations were reviewed and are correct:
 5. **Default parameter:** In `function Icon({ name, size = 20 })`, JavaScript uses `20` when the `size` property is `undefined`. A supplied value such as `21` is used instead.
 
 **Important precision:** One-way data flow does not mean that a child can never communicate with a parent. It means data and state ownership flow down through props; callbacks provide a controlled way for children to notify parents about events.
+
+
+## 3. State and the useState Hook
+
+### Problem
+
+The message composer needs to remember what the user has typed. A normal JavaScript variable is not enough: changing it does not tell React that the UI needs to be recalculated.
+
+### Concept
+
+State is data that React preserves between renders for a component. When state is updated through its setter, React schedules an update and may render the component again.
+
+A component's local variables are recreated whenever its function runs. State is different: React stores it as part of the component's identity in the rendered tree and makes the current state value available to the component on each render.
+
+### useState return value
+
+`useState(initialValue)` returns an array containing two values:
+
+1. The current state value for this render.
+2. A setter function used to request an update to that state.
+
+JavaScript array destructuring commonly extracts these values:
+
+```jsx
+const [message, setMessage] = useState('');
+```
+
+Here, `message` is the state snapshot for the current render, and `setMessage` is the function used to request a new value.
+
+### What happens when state is updated?
+
+```jsx
+import { useState } from 'react';
+
+function MessageComposer() {
+  const [message, setMessage] = useState('');
+
+  return (
+    <input
+      value={message}
+      onChange={(event) => setMessage(event.target.value)}
+    />
+  );
+}
+```
+
+1. The first render receives the initial state, an empty string.
+2. The input's `onChange` handler runs when the user types.
+3. `event.target.value` reads the input's current text.
+4. `setMessage(...)` asks React to update the state.
+5. React schedules a render. When the component runs again, it receives the updated state value.
+6. React reconciles the resulting UI and commits any required DOM changes.
+
+Calling the setter does not immediately change the `message` variable in the currently executing function. That variable belongs to the current render's snapshot. The next render receives the new state value.
+
+### Why ordinary variables are different
+
+A local variable is created again when the component function executes. Changing it neither informs React nor schedules a render:
+
+```jsx
+function Example() {
+  let count = 0;
+
+  function increment() {
+    count += 1;
+  }
+
+  return <button onClick={increment}>Count: {count}</button>;
+}
+```
+
+This is not a working state implementation. React does not monitor every JavaScript variable. Use state when a value must persist between renders and changes to it should update the UI.
+
+### State identity and persistence
+
+React associates hook state with a component's identity and position in the rendered tree. During a later render of that same component identity, React retrieves the state associated with its hook call rather than reinitialising it from the initial value.
+
+This is why the state survives repeated calls to the component function. Component identity, tree position, keys and consistent Hook call order matter; changing component identity can cause its state to be reset.
+
+### State is a snapshot
+
+Each render receives its own state snapshot. For example:
+
+```jsx
+function handleClick() {
+  setCount(count + 1);
+  console.log(count);
+}
+```
+
+The log reads the `count` value from the currently executing render. Calling the setter requests a future render; it does not rewrite that render's local binding.
+
+### Updating arrays and objects immutably
+
+Treat objects and arrays stored in state as read-only. Do not mutate the existing value and pass the same reference back:
+
+```jsx
+// Avoid: mutates the existing array
+messages.push(newMessage);
+setMessages(messages);
+```
+
+Instead, create a new array:
+
+```jsx
+setMessages([...messages, newMessage]);
+```
+
+The spread syntax copies the existing array's elements into a new array and adds the new message. The new reference makes the state update explicit and supports React's change detection and predictable rendering.
+
+### Direct value versus functional updater
+
+These two forms are both valid, but they solve slightly different situations:
+
+```jsx
+setCount(count + 1);
+```
+
+This calculates the next value using the `count` snapshot from the current render.
+
+```jsx
+setCount(previousCount => previousCount + 1);
+```
+
+This passes an updater function. React supplies the pending previous state value when it processes the update. Prefer this form when the next state depends on the previous state, especially when multiple updates may be queued:
+
+```jsx
+setCount(previousCount => previousCount + 1);
+setCount(previousCount => previousCount + 1);
+setCount(previousCount => previousCount + 1);
+```
+
+Each updater is applied to the pending result of the previous update. By contrast, writing `setCount(count + 1)` repeatedly in one event handler can calculate the same value multiple times from the same render snapshot.
+
+### Props versus state: recap
+
+- Props are inputs received from a parent and should be treated as read-only.
+- State is data React preserves for a component between renders.
+- Updating state through its setter schedules a render.
+- A parent can own state and pass its current value and callbacks to children through props.
+
+### Learner checkpoint
+
+The learner's explanations were reviewed:
+
+1. **Ordinary variables:** Correct. React does not track arbitrary JavaScript variables, so changing one does not schedule a React render. Use state when a changing value must drive the UI.
+2. **Return value:** Correct. `useState` returns an array containing the current state value and a setter function.
+3. **Setter timing:** Correct. Calling the setter does not mutate the variable in the currently executing render. React schedules an update; a subsequent render receives the updated value.
+4. **Persistence:** Correct at a high level. More precisely, React stores hook state against the component's identity in the tree and restores it for subsequent renders. Ordinary local variables are recreated each time the component function runs.
+5. **Immutability:** Correct. Do not mutate the existing state array or object. Create a new value and pass it to the setter. Calling a setter with the same already-mutated reference is not a reliable way to tell React about the change.
+6. **Functional updater:** Correct. `setCount(count + 1)` computes a value from the current render's `count` snapshot. `setCount(previousCount => previousCount + 1)` computes from the pending previous state supplied by React. Use the functional form when the next value depends on the previous one.
+
+### Revision questions
+
+1. Why doesn't changing an ordinary JavaScript variable automatically update the React UI?
+2. What exactly does `useState()` return?
+3. Does calling a state setter immediately change the state variable in the currently executing component function?
+4. How does React preserve state between renders?
+5. Why should we avoid mutating an array or object stored in state?
+6. When should we use the functional updater form of a state setter?
