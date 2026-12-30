@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import { getConversations } from './api/conversations'
+import { getConversationMessages, getConversations } from './api/conversations'
 import Icon from './components/common/Icon'
 import Sidebar from './components/sidebar/Sidebar'
 
@@ -59,15 +59,19 @@ function WelcomePanel() {
 function MessageList({ messages }) {
   return (
     <div className="message-list" aria-live="polite">
-      {messages.map((message) => (
-        <div className="message-row" key={message.id}>
-          <div className="message-avatar">YU</div>
-          <div className="message-bubble">
-            <span className="message-author">You</span>
-            <p>{message.content}</p>
+      {messages.map((message) => {
+        const isUser = message.role === 'USER'
+
+        return (
+          <div className={`message-row ${isUser ? 'message-row-user' : 'message-row-assistant'}`} key={message.eventId}>
+            <div className="message-avatar">{isUser ? 'YU' : 'AI'}</div>
+            <div className="message-bubble">
+              <span className="message-author">{isUser ? 'You' : 'Orderly'}</span>
+              <p>{message.content}</p>
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
@@ -112,6 +116,10 @@ function App() {
   const [conversations, setConversations] = useState([])
   const [conversationsLoading, setConversationsLoading] = useState(true)
   const [conversationsError, setConversationsError] = useState('')
+  const [selectedConversationId, setSelectedConversationId] = useState(null)
+  const [conversationMessages, setConversationMessages] = useState([])
+  const [messagesLoading, setMessagesLoading] = useState(false)
+  const [messagesError, setMessagesError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -144,6 +152,45 @@ function App() {
     return () => controller.abort()
   }, [])
 
+  useEffect(() => {
+    if (!selectedConversationId) {
+      setConversationMessages([])
+      setMessagesError('')
+      setMessagesLoading(false)
+      return
+    }
+
+    const controller = new AbortController()
+
+    async function loadConversationMessages() {
+      try {
+        setMessagesLoading(true)
+        setMessagesError('')
+        setConversationMessages([])
+
+        const data = await getConversationMessages(selectedConversationId, controller.signal)
+        setConversationMessages(data)
+      } catch (error) {
+        if (error.name === 'AuthenticationRequiredError') {
+          window.location.assign('/oauth2/authorization/identity-server')
+          return
+        }
+
+        if (error.name !== 'AbortError') {
+          setMessagesError(error.message)
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setMessagesLoading(false)
+        }
+      }
+    }
+
+    loadConversationMessages()
+
+    return () => controller.abort()
+  }, [selectedConversationId])
+
   function handleSubmit(event) {
     event.preventDefault()
 
@@ -163,15 +210,33 @@ function App() {
         conversations={conversations}
         isLoading={conversationsLoading}
         error={conversationsError}
+        selectedConversationId={selectedConversationId}
+        onSelectConversation={setSelectedConversationId}
       />
       <main className="chat-workspace">
         <header className="workspace-header">
           <div className="mobile-brand"><span className="brand-mark"><Icon name="package" size={19} /></span> Orderly</div>
-          <span className="workspace-title">New conversation</span>
+          <span className="workspace-title">
+            {conversations.find((conversation) => conversation.conversationId === selectedConversationId)?.title || 'New conversation'}
+          </span>
           <div className="connection-status"><span /> API connected</div>
         </header>
         <section className="chat-content" aria-label="Conversation">
-          {messages.length === 0 ? <WelcomePanel /> : <MessageList messages={messages} />}
+          {selectedConversationId ? (
+            messagesLoading ? (
+              <div className="conversation-feedback">Loading messages...</div>
+            ) : messagesError ? (
+              <div className="conversation-feedback conversation-feedback-error" role="alert">{messagesError}</div>
+            ) : conversationMessages.length > 0 ? (
+              <MessageList messages={conversationMessages} />
+            ) : (
+              <div className="conversation-feedback">This conversation has no messages yet.</div>
+            )
+          ) : messages.length === 0 ? (
+            <WelcomePanel />
+          ) : (
+            <MessageList messages={messages.map((item) => ({ ...item, eventId: item.id, role: 'USER' }))} />
+          )}
         </section>
         <MessageComposer
           message={message}
