@@ -142,6 +142,9 @@ function App() {
   const [conversationsLoading, setConversationsLoading] = useState(true)
   const [conversationsError, setConversationsError] = useState('')
   const [selectedConversationId, setSelectedConversationId] = useState(null)
+  const [isRestoringConversation, setIsRestoringConversation] = useState(
+    () => Boolean(new URLSearchParams(window.location.search).get('conversationId')),
+  )
   const [conversationMessages, setConversationMessages] = useState([])
   const [draftMessages, setDraftMessages] = useState([])
   const [draftConversationId, setDraftConversationId] = useState(null)
@@ -174,6 +177,9 @@ function App() {
           const url = new URL(window.location.href)
           url.searchParams.delete('conversationId')
           window.history.replaceState({}, '', url)
+          setIsRestoringConversation(false)
+        } else {
+          setIsRestoringConversation(false)
         }
       } catch (error) {
         if (error.name === 'AuthenticationRequiredError') {
@@ -183,6 +189,7 @@ function App() {
 
         if (error.name !== 'AbortError') {
           setConversationsError(error.message)
+          setIsRestoringConversation(false)
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -224,6 +231,7 @@ function App() {
       } finally {
         if (!controller.signal.aborted) {
           setMessagesLoading(false)
+          setIsRestoringConversation(false)
         }
       }
     }
@@ -242,6 +250,7 @@ function App() {
 
   function handleNewChat() {
     setSelectedConversationId(null)
+    setIsRestoringConversation(false)
 
     const url = new URL(window.location.href)
     url.searchParams.delete('conversationId')
@@ -334,8 +343,8 @@ function App() {
           <div className="connection-status"><span /> API connected</div>
         </header>
         <section className="chat-content" aria-label="Conversation">
-          {selectedConversationId && messagesLoading ? (
-            <div className="conversation-feedback">Loading messages...</div>
+          {isRestoringConversation || (selectedConversationId && messagesLoading) ? (
+            <div className="conversation-feedback">Loading conversation...</div>
           ) : messagesError ? (
             <div className="conversation-feedback conversation-feedback-error" role="alert">{messagesError}</div>
           ) : visibleMessages.length > 0 ? (
