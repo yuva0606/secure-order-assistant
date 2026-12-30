@@ -849,3 +849,54 @@ For an existing conversation, the user and assistant messages are appended to th
 5. Why do we generate the UUID on the frontend for a new conversation?
 6. What is optimistic rendering, and why do we show the user's message before the AI response arrives?
 7. Why do we refresh the conversation list after the first successful message?
+
+
+## 8. Restoring the selected conversation and constraining the chat layout
+
+### Why selection disappeared on refresh
+
+React component state is held in memory. A full browser refresh loads the application again and creates a new component instance, so this state initialiser runs again:
+
+```jsx
+const [selectedConversationId, setSelectedConversationId] = useState(null)
+```
+
+The backend conversation history was still persisted; only the frontend's selected ID was lost. This was confirmed by selecting the conversation again after refresh and successfully loading its messages.
+
+### Store navigation state in the URL
+
+The selected conversation is now represented by a query parameter:
+
+```text
+http://localhost:5173/?conversationId=<conversation-id>
+```
+
+When the initial conversation-list request completes, the app reads the query parameter and restores the selection only if that ID exists in the authenticated user's returned conversation list. If the ID is absent or not in that list, the parameter is removed.
+
+Selecting a conversation updates the URL with `history.pushState`. Starting a new chat removes the parameter. The URL therefore represents navigable UI state, while the backend remains the source of truth for conversation data and ownership.
+
+This is not the same as storing authentication data in the URL. Only the public conversation identifier is included; OAuth tokens and user identifiers must never be placed there.
+
+### Viewport-constrained layout and independent scrolling
+
+The application shell now uses `height: 100dvh` and `overflow: hidden`. The chat workspace is a flex column constrained to the shell's height. The message content region uses `flex: 1`, `min-height: 0`, and `overflow-y: auto`.
+
+Important CSS detail: a flex child can have an automatic minimum size based on its content. Without `min-height: 0`, a long message list can force the child or its parent to grow instead of allowing the child to shrink and scroll. The composer remains outside the scrolling message region, so it stays at the bottom while messages scroll independently.
+
+### Verification still required
+
+After pulling the feature branch:
+1. Open a conversation and refresh. The same conversation should remain selected and its messages should load.
+2. Select another conversation. The URL query parameter should change.
+3. Click New Chat. The query parameter should disappear.
+4. Send enough messages to exceed the viewport. The overall page should remain fixed-height, the message area should scroll, and the composer should remain visible.
+5. Run the frontend build and lint scripts to catch syntax and style issues.
+
+### Learner checkpoint
+
+1. Why does React state reset on a full browser refresh?
+2. Why is the conversation ID in the URL, rather than an OAuth token or user ID?
+3. Why do we check the restored ID against the conversation list returned for the current user?
+4. What is the difference between `pushState` and simply changing React state?
+5. Why does the message area need `overflow-y: auto`?
+6. Why can `min-height: 0` matter inside a flex layout?
