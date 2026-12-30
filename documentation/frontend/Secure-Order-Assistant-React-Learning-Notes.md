@@ -228,3 +228,16 @@ Do not change a prop directly to try to update the parent. Use an event callback
 4. Why are props treated as read-only?
 5. How can a child notify its parent that a user clicked a button?
 6. What is the difference between props and state?
+
+
+### Learning checkpoint: learner explanations
+
+The following explanations were reviewed and are correct:
+
+1. **Passing a prop:** `<SuggestionCard suggestion={suggestion} />` passes the value held by the parent's `suggestion` variable as a prop named `suggestion`.
+2. **Destructuring:** `function SuggestionCard({ suggestion })` destructures the props object and assigns its `suggestion` property to a local parameter variable.
+3. **Why not mutate props:** Props are read-only inputs. Mutating them would undermine predictable, top-down data flow. If a child needs to request a change, it can invoke a callback supplied by the parent; the owner of the state performs the update.
+4. **Child-to-parent notification:** The parent can pass a function such as `onConversationSelect` to `Sidebar`. The sidebar invokes it when a conversation is selected. The function is passed down; the event notification travels back by invoking that callback.
+5. **Default parameter:** In `function Icon({ name, size = 20 })`, JavaScript uses `20` when the `size` property is `undefined`. A supplied value such as `21` is used instead.
+
+**Important precision:** One-way data flow does not mean that a child can never communicate with a parent. It means data and state ownership flow down through props; callbacks provide a controlled way for children to notify parents about events.
