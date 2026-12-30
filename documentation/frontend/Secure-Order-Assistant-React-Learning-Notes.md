@@ -701,3 +701,67 @@ Cancellation is not the same as undoing work already completed on the server. It
 5. What happens when the effect cleanup calls `controller.abort()`?
 6. Why should the selected conversation not be a dependency of the initial conversation-list effect?
 7. Why is a Vite proxy not a substitute for authentication or a production reverse proxy?
+
+
+## 6. Selecting a conversation and loading its messages
+
+### Backend contract
+
+The AI Host exposes:
+
+```http
+GET /api/conversations/{conversationId}/messages
+```
+
+It returns a JSON array based on:
+
+```java
+public record ConversationMessageResponse(
+    String eventId,
+    String role,
+    String content,
+    Instant timestamp
+) {}
+```
+
+The backend checks that the requested session exists and that its principal metadata matches the authenticated user. A missing session or a session owned by another user returns 404. The frontend must not treat a conversation ID as proof of ownership; the backend remains the security boundary.
+
+### API module
+
+The frontend API module now exports `getConversationMessages(conversationId, signal)`. It URL-encodes the conversation ID, sends the request to the relative API path, handles HTTP errors and validates the JSON content type. It accepts an AbortSignal so the component can cancel an obsolete request.
+
+### Selection state and data flow
+
+`App` owns `selectedConversationId` because the selection determines both the active sidebar item and the messages displayed in the workspace. It passes the selected ID and a selection callback to `Sidebar`.
+
+When a user clicks a history item, the sidebar calls `onSelectConversation(conversation.conversationId)`. This asks the parent to update its state. React renders again with the new selected ID.
+
+### Effect lifecycle and request cancellation
+
+A separate effect depends on `selectedConversationId`:
+
+- If no conversation is selected, it clears the displayed conversation messages.
+- When an ID is selected or changes, it creates an AbortController and requests that conversation's messages.
+- Before the effect runs again for a different ID, React runs the previous cleanup, which aborts the old request.
+- The cleanup also runs when App unmounts.
+- The effect ignores AbortError because cancellation is expected when switching conversations quickly.
+- The finally block only clears the loading state if the request was not aborted.
+
+This prevents a slower response for an earlier selection from overwriting the currently selected conversation's UI.
+
+### Rendering roles
+
+The API returns roles as `USER` or `ASSISTANT`. The UI uses the role to distinguish the message author and apply different row styling. The React list key is the backend-provided `eventId`, which is stable for each stored event.
+
+### Authentication behaviour
+
+If the API returns 401, the frontend initiates a full-page navigation to `/oauth2/authorization/identity-server`. It does not handle OAuth access or ID tokens. The AI Host session cookie remains the browser's authentication mechanism.
+
+### Learner checkpoint
+
+1. Why does the parent App own the selected conversation ID instead of the Sidebar?
+2. Why is the selected conversation ID a dependency of the message-loading effect?
+3. What happens to the previous request when the user selects another conversation?
+4. Why does the frontend still need the backend ownership check?
+5. Why do we use `eventId` as the React key?
+6. Why are `USER` and `ASSISTANT` rendered differently?
