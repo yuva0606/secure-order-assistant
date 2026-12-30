@@ -7,6 +7,7 @@ import {
 } from './api/conversations'
 import Icon from './components/common/Icon'
 import Sidebar from './components/sidebar/Sidebar'
+import MarkdownContent from './components/common/MarkdownContent'
 
 const suggestions = [
   {
@@ -84,7 +85,7 @@ function MessageList({ messages, isSending }) {
             <div className="message-avatar">{isUser ? 'YU' : 'AI'}</div>
             <div className="message-bubble">
               <span className="message-author">{isUser ? 'You' : 'Orderly'}</span>
-              <p>{message.content}</p>
+              <MarkdownContent content={message.content} />
             </div>
           </div>
         )
