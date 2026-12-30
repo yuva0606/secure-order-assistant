@@ -124,6 +124,11 @@ function App() {
         const data = await getConversations(controller.signal)
         setConversations(data)
       } catch (error) {
+        if (error.name === 'AuthenticationRequiredError') {
+          window.location.assign('/oauth2/authorization/identity-server')
+          return
+        }
+
         if (error.name !== 'AbortError') {
           setConversationsError(error.message)
         }
