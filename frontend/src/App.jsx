@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
-import { getConversationMessages, getConversations } from './api/conversations'
+import {
+  getConversationMessages,
+  getConversations,
+  sendChatMessage,
+} from './api/conversations'
 import Icon from './components/common/Icon'
 import Sidebar from './components/sidebar/Sidebar'
 
@@ -25,9 +29,9 @@ const suggestions = [
   },
 ]
 
-function SuggestionCard({ suggestion }) {
+function SuggestionCard({ suggestion, onChoose }) {
   return (
-    <button className="suggestion-card" type="button">
+    <button className="suggestion-card" type="button" onClick={() => onChoose(suggestion.prompt)}>
       <span className="suggestion-icon"><Icon name={suggestion.icon} size={19} /></span>
       <span className="suggestion-copy">
         <strong>{suggestion.title}</strong>
@@ -38,7 +42,7 @@ function SuggestionCard({ suggestion }) {
   )
 }
 
-function WelcomePanel() {
+function WelcomePanel({ onChooseSuggestion }) {
   return (
     <div className="welcome-panel">
       <div className="welcome-icon"><Icon name="sparkle" size={25} /></div>
@@ -49,21 +53,28 @@ function WelcomePanel() {
       </p>
       <div className="suggestion-list">
         {suggestions.map((suggestion) => (
-          <SuggestionCard key={suggestion.title} suggestion={suggestion} />
+          <SuggestionCard
+            key={suggestion.title}
+            suggestion={suggestion}
+            onChoose={onChooseSuggestion}
+          />
         ))}
       </div>
     </div>
   )
 }
 
-function MessageList({ messages }) {
+function MessageList({ messages, isSending }) {
   return (
     <div className="message-list" aria-live="polite">
       {messages.map((message) => {
         const isUser = message.role === 'USER'
 
         return (
-          <div className={`message-row ${isUser ? 'message-row-user' : 'message-row-assistant'}`} key={message.eventId}>
+          <div
+            className={`message-row ${isUser ? 'message-row-user' : 'message-row-assistant'}`}
+            key={message.eventId}
+          >
             <div className="message-avatar">{isUser ? 'YU' : 'AI'}</div>
             <div className="message-bubble">
               <span className="message-author">{isUser ? 'You' : 'Orderly'}</span>
@@ -72,11 +83,20 @@ function MessageList({ messages }) {
           </div>
         )
       })}
+      {isSending && (
+        <div className="message-row message-row-assistant" role="status">
+          <div className="message-avatar">AI</div>
+          <div className="message-bubble">
+            <span className="message-author">Orderly</span>
+            <p className="typing-indicator">Thinking...</p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
-function MessageComposer({ message, onMessageChange, onSubmit }) {
+function MessageComposer({ message, onMessageChange, onSubmit, isSending }) {
   function handleKeyDown(event) {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
@@ -92,15 +112,21 @@ function MessageComposer({ message, onMessageChange, onSubmit }) {
           placeholder="Ask anything about your orders..."
           rows={1}
           value={message}
+          disabled={isSending}
           onChange={(event) => onMessageChange(event.target.value)}
           onKeyDown={handleKeyDown}
         />
         <div className="composer-toolbar">
-          <button type="button" className="icon-button attach-button" aria-label="Attach a file">
+          <button type="button" className="icon-button attach-button" aria-label="Attach a file" disabled>
             <Icon name="paperclip" size={19} />
           </button>
           <span className="composer-hint">Enter to send · Shift + Enter for a new line</span>
-          <button type="submit" className="send-button" aria-label="Send message" disabled={!message.trim()}>
+          <button
+            type="submit"
+            className="send-button"
+            aria-label="Send message"
+            disabled={!message.trim() || isSending}
+          >
             <Icon name="send" size={17} />
           </button>
         </div>
@@ -112,14 +138,23 @@ function MessageComposer({ message, onMessageChange, onSubmit }) {
 
 function App() {
   const [message, setMessage] = useState('')
-  const [messages, setMessages] = useState([])
   const [conversations, setConversations] = useState([])
   const [conversationsLoading, setConversationsLoading] = useState(true)
   const [conversationsError, setConversationsError] = useState('')
   const [selectedConversationId, setSelectedConversationId] = useState(null)
   const [conversationMessages, setConversationMessages] = useState([])
+  const [draftMessages, setDraftMessages] = useState([])
+  const [draftConversationId, setDraftConversationId] = useState(null)
   const [messagesLoading, setMessagesLoading] = useState(false)
   const [messagesError, setMessagesError] = useState('')
+  const [sendError, setSendError] = useState('')
+  const [isSending, setIsSending] = useState(false)
+
+  const refreshConversations = useCallback(async (signal) => {
+    const data = await getConversations(signal)
+    setConversations(data)
+    setConversationsError('')
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -127,10 +162,7 @@ function App() {
     async function loadConversations() {
       try {
         setConversationsLoading(true)
-        setConversationsError('')
-
-        const data = await getConversations(controller.signal)
-        setConversations(data)
+        await refreshConversations(controller.signal)
       } catch (error) {
         if (error.name === 'AuthenticationRequiredError') {
           window.location.assign('/oauth2/authorization/identity-server')
@@ -148,9 +180,8 @@ function App() {
     }
 
     loadConversations()
-
     return () => controller.abort()
-  }, [])
+  }, [refreshConversations])
 
   useEffect(() => {
     if (!selectedConversationId) {
@@ -166,7 +197,6 @@ function App() {
       try {
         setMessagesLoading(true)
         setMessagesError('')
-        setConversationMessages([])
 
         const data = await getConversationMessages(selectedConversationId, controller.signal)
         setConversationMessages(data)
@@ -187,22 +217,81 @@ function App() {
     }
 
     loadConversationMessages()
-
     return () => controller.abort()
   }, [selectedConversationId])
 
-  function handleSubmit(event) {
-    event.preventDefault()
-
-    const content = message.trim()
-    if (!content) return
-
-    setMessages((previousMessages) => [
-      ...previousMessages,
-      { id: crypto.randomUUID(), content },
-    ])
+  function handleNewChat() {
+    setSelectedConversationId(null)
+    setConversationMessages([])
+    setDraftMessages([])
+    setDraftConversationId(null)
+    setMessagesError('')
+    setSendError('')
     setMessage('')
   }
+
+  function handleSuggestion(prompt) {
+    setMessage(prompt)
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+
+    const query = message.trim()
+    if (!query || isSending) return
+
+    const isNewConversation = !selectedConversationId
+    const conversationId = selectedConversationId || draftConversationId || crypto.randomUUID()
+    const userMessage = {
+      eventId: crypto.randomUUID(),
+      role: 'USER',
+      content: query,
+    }
+
+    if (isNewConversation) {
+      setDraftConversationId(conversationId)
+      setDraftMessages((previous) => [...previous, userMessage])
+    } else {
+      setConversationMessages((previous) => [...previous, userMessage])
+    }
+
+    setMessage('')
+    setSendError('')
+    setIsSending(true)
+
+    try {
+      const answer = await sendChatMessage({ query, conversationId })
+      const assistantMessage = {
+        eventId: crypto.randomUUID(),
+        role: 'ASSISTANT',
+        content: answer,
+      }
+
+      if (isNewConversation) {
+        setDraftMessages((previous) => [...previous, assistantMessage])
+        setSelectedConversationId(conversationId)
+        setDraftConversationId(null)
+      } else {
+        setConversationMessages((previous) => [...previous, assistantMessage])
+      }
+
+      await refreshConversations()
+    } catch (error) {
+      if (error.name === 'AuthenticationRequiredError') {
+        window.location.assign('/oauth2/authorization/identity-server')
+        return
+      }
+
+      setSendError(error.message || 'Unable to send your message. Please try again.')
+    } finally {
+      setIsSending(false)
+    }
+  }
+
+  const activeConversation = conversations.find(
+    (conversation) => conversation.conversationId === selectedConversationId,
+  )
+  const visibleMessages = selectedConversationId ? conversationMessages : draftMessages
 
   return (
     <div className="app-shell">
@@ -212,36 +301,31 @@ function App() {
         error={conversationsError}
         selectedConversationId={selectedConversationId}
         onSelectConversation={setSelectedConversationId}
+        onNewChat={handleNewChat}
       />
       <main className="chat-workspace">
         <header className="workspace-header">
           <div className="mobile-brand"><span className="brand-mark"><Icon name="package" size={19} /></span> Orderly</div>
-          <span className="workspace-title">
-            {conversations.find((conversation) => conversation.conversationId === selectedConversationId)?.title || 'New conversation'}
-          </span>
+          <span className="workspace-title">{activeConversation?.title || 'New conversation'}</span>
           <div className="connection-status"><span /> API connected</div>
         </header>
         <section className="chat-content" aria-label="Conversation">
-          {selectedConversationId ? (
-            messagesLoading ? (
-              <div className="conversation-feedback">Loading messages...</div>
-            ) : messagesError ? (
-              <div className="conversation-feedback conversation-feedback-error" role="alert">{messagesError}</div>
-            ) : conversationMessages.length > 0 ? (
-              <MessageList messages={conversationMessages} />
-            ) : (
-              <div className="conversation-feedback">This conversation has no messages yet.</div>
-            )
-          ) : messages.length === 0 ? (
-            <WelcomePanel />
+          {selectedConversationId && messagesLoading ? (
+            <div className="conversation-feedback">Loading messages...</div>
+          ) : messagesError ? (
+            <div className="conversation-feedback conversation-feedback-error" role="alert">{messagesError}</div>
+          ) : visibleMessages.length > 0 ? (
+            <MessageList messages={visibleMessages} isSending={isSending} />
           ) : (
-            <MessageList messages={messages.map((item) => ({ ...item, eventId: item.id, role: 'USER' }))} />
+            <WelcomePanel onChooseSuggestion={handleSuggestion} />
           )}
+          {sendError && <div className="send-error" role="alert">{sendError}</div>}
         </section>
         <MessageComposer
           message={message}
           onMessageChange={setMessage}
           onSubmit={handleSubmit}
+          isSending={isSending}
         />
       </main>
     </div>
