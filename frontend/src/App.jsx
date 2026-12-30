@@ -323,7 +323,23 @@ function App() {
         return
       }
 
-      setSendError(error.message || 'Unable to send your message. Please try again.')
+      // Remove the optimistic message because the server response was not confirmed.
+      if (isNewConversation) {
+        setDraftMessages((previous) => previous.filter(
+          (item) => item.eventId !== userMessage.eventId,
+        ))
+      } else {
+        setConversationMessages((previous) => previous.filter(
+          (item) => item.eventId !== userMessage.eventId,
+        ))
+      }
+
+      // Keep the user's text so they can review it before deciding what to do next.
+      setMessage(query)
+      setSendError(
+        `${error.message || 'Unable to send your message.'} ` +
+        'The request may have reached the server. Check the conversation history before sending it again.',
+      )
     } finally {
       setIsSending(false)
     }
