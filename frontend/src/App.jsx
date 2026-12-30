@@ -154,6 +154,7 @@ function App() {
     const data = await getConversations(signal)
     setConversations(data)
     setConversationsError('')
+    return data
   }, [])
 
   useEffect(() => {
