@@ -98,7 +98,7 @@
 .mobile-brand { display: none; align-items: center; gap: 8px; color: var(--ink); font-size: 15px; font-weight: 700; }
 .mobile-brand .brand-mark { width: 30px; height: 30px; border-radius: 9px; }
 
-.chat-content { display: flex; flex: 1; min-height: 0; align-items: stretch; justify-content: center; overflow-y: auto; overscroll-behavior: contain; padding: 28px 28px 8px; scroll-behavior: smooth; }
+.chat-content { display: flex; flex: 1; flex-direction: column; min-height: 0; align-items: stretch; justify-content: center; overflow-y: auto; overscroll-behavior: contain; padding: 28px 28px 8px; scroll-behavior: smooth; }
 .welcome-panel { width: min(100%, 590px); margin: auto; text-align: center; }
 .welcome-icon { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 22px; border: 1px solid var(--line-strong); border-radius: 17px; color: var(--brand); background: var(--panel); box-shadow: 0 5px 18px #00000020; }
 .eyebrow { margin: 0 0 13px; color: var(--brand); font-size: 10px; font-weight: 750; letter-spacing: 1.5px; }
@@ -381,6 +381,9 @@
 
 /* Improved chat request failure feedback */
 .send-error {
+  align-self: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
   padding: 10px 13px;
   border: 1px solid #8d514b;
   border-radius: 9px;
