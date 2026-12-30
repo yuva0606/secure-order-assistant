@@ -377,3 +377,13 @@
 .markdown-content th { color: var(--ink); background: var(--panel-raised); font-weight: 650; }
 .markdown-content hr { margin: 14px 0; border: 0; border-top: 1px solid var(--line); }
 .markdown-content img { max-width: 100%; border-radius: 8px; }
+
+
+/* Improved chat request failure feedback */
+.send-error {
+  padding: 10px 13px;
+  border: 1px solid #8d514b;
+  border-radius: 9px;
+  background: #8d514b18;
+  line-height: 1.5;
+}
