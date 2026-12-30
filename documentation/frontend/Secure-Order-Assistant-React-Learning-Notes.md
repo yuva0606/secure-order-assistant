@@ -433,3 +433,117 @@ setMessages(previousMessages => [
 Here React supplies the pending previous state to the updater. This is the safer and more robust choice whenever the next state depends on the previous state, particularly when multiple updates may be queued before another render. It avoids calculating from a potentially stale render snapshot.
 
 **Key takeaway:** Both forms are immutable. The difference is not immutability; it is where the previous value comes from. The direct form uses the current render's `messages` snapshot, while the functional form receives the pending previous state from React.
+
+
+## 4. Side Effects and the useEffect Hook
+
+### Why effects are separate from rendering
+
+A component render should calculate and return a description of the UI from its current props and state. Rendering should be kept pure: it should not directly perform operations that interact with external systems.
+
+A side effect is an operation outside the component's rendering calculation, such as:
+- Fetching data from a backend.
+- Starting a timer.
+- Registering a browser event listener.
+- Subscribing to an external data source or opening a WebSocket.
+
+If a component starts a fetch directly in its function body, every render can start another request. If the response updates state, that update causes another render, which can start yet another request. This can lead to repeated requests or a loop.
+
+Not every API request must automatically be placed in an effect. Effects are appropriate when synchronizing with an external system as a consequence of the component being rendered or of reactive values changing. A request caused directly by a user action can often be initiated in that event handler instead.
+
+### What useEffect does
+
+`useEffect` lets a component synchronize with an external system. It accepts a setup function and, optionally, a dependency array:
+
+```jsx
+useEffect(() => {
+  // setup / synchronization work
+  return () => {
+    // optional cleanup
+  };
+}, [dependency]);
+```
+
+The setup function runs after React commits the render. It may return a cleanup function. It should not itself be declared `async`, because an async function returns a Promise, whereas React expects either no return value or a cleanup function.
+
+### Dependency array behaviour
+
+| Form | Behaviour |
+|---|---|
+| `useEffect(setup)` | Runs after every commit of this component. |
+| `useEffect(setup, [])` | Runs after the initial mount. In development Strict Mode, React may perform an extra setup-and-cleanup cycle to help find bugs. |
+| `useEffect(setup, [value])` | Runs after the initial mount and again after commits where `value` changed. |
+
+React compares dependency values with `Object.is`. If a dependency has not changed, the effect is not re-run because of that dependency.
+
+### Cleanup lifecycle
+
+An effect may return a cleanup function:
+
+```jsx
+useEffect(() => {
+  const timer = setInterval(() => {
+    console.log('Timer running');
+  }, 1000);
+
+  return () => {
+    clearInterval(timer);
+  };
+}, []);
+```
+
+React runs cleanup:
+1. Before running the effect setup again after a dependency change.
+2. When the component is removed (unmounted).
+
+For an effect with an empty dependency array, cleanup normally runs when the component unmounts; in development Strict Mode, React also runs an extra cleanup as part of its additional setup-and-cleanup check.
+
+Cleanup is used to release resources or undo the setup, such as clearing timers, removing event listeners, or closing subscriptions.
+
+### Fetching data from an effect
+
+An effect callback should not be declared `async`. Instead, define and invoke an async function inside it:
+
+```jsx
+useEffect(() => {
+  async function loadConversations() {
+    const response = await fetch('/api/conversations');
+    const data = await response.json();
+    setConversations(data);
+  }
+
+  loadConversations();
+}, []);
+```
+
+The async function returns a Promise, but it is not the effect callback's return value. The effect callback itself returns nothing here.
+
+This is a basic illustration, not production-ready request handling. A real implementation should handle HTTP errors, loading and error states, and stale or in-flight requests when the component unmounts or dependencies change.
+
+### Common mistakes and precision
+
+- **Do not fetch directly in the component body** when the request is intended to synchronize with component rendering; doing so can repeat on every render.
+- **Do not say every API request must use useEffect.** Requests initiated by a specific user event can belong in that event handler.
+- **Do not declare the effect callback async.** React expects an optional cleanup function, not a Promise.
+- **Do not use an effect for every derived value.** If a value can be calculated from current props or state during render, calculate it there rather than storing a duplicate value and synchronizing it with an effect.
+- **Do not assume an empty dependency array means exactly one setup in every development environment.** Strict Mode can run an extra setup/cleanup cycle in development.
+
+### Learner checkpoint
+
+The learner's explanations were reviewed:
+
+1. **Side effect:** Correct. It is an operation outside the component's render calculation. API calls and timers are examples.
+2. **API request in component body:** The core idea is correct: an effect is appropriate for a request that should happen as part of synchronizing the component with an external system. Precision: not every request must be in an effect; a request caused by a user event can be started from that event handler.
+3. **No dependency array versus empty array:** Correct. Without a dependency array, the effect runs after every commit. With an empty array, it runs after the initial mount, with the development Strict Mode caveat above.
+4. **Dependency change:** Correct. If a dependency changes, React runs the previous cleanup (if supplied) and then the new setup after the commit.
+5. **Cleanup:** Partially correct. Cleanup does stop or release resources, but it is not only for unmount. React also runs the previous cleanup before re-running the effect when dependencies change.
+6. **Async effect callback:** The main reason is that an async function always returns a Promise, while React expects the effect callback to return either nothing or a cleanup function. Not using the fetched data is not the underlying issue; the data can be used to update state. Define an async function inside the effect and call it.
+
+### Revision questions
+
+1. What makes an operation a side effect?
+2. Why can a request in the component body be repeated?
+3. What is the difference between no dependency array, an empty array, and a populated dependency array?
+4. When does React run an effect's cleanup?
+5. Why must the effect callback itself not be async?
+6. When might a request belong in an event handler rather than an effect?
