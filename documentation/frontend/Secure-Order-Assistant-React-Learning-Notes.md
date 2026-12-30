@@ -547,3 +547,157 @@ The learner's explanations were reviewed:
 4. When does React run an effect's cleanup?
 5. Why must the effect callback itself not be async?
 6. When might a request belong in an event handler rather than an effect?
+
+
+## 5. Fetching conversations with useEffect
+
+### Project task
+
+Load the authenticated user's existing conversations when the application opens and display them in the sidebar.
+
+### Backend contract
+
+The AI Host exposes:
+
+```http
+GET /api/conversations
+```
+
+It returns a JSON array corresponding to this Java record:
+
+```java
+public record ConversationResponse(
+    String conversationId,
+    String title,
+    Instant createdAt,
+    Instant expiresAt
+) {}
+```
+
+The frontend therefore receives objects with `conversationId`, `title`, `createdAt`, and `expiresAt`. The frontend must use the actual backend contract rather than inventing property names.
+
+### Keep API communication outside UI components
+
+The request is isolated in `src/api/conversations.js`:
+
+```javascript
+export async function getConversations(signal) {
+  const response = await fetch('/api/conversations', { signal })
+
+  if (!response.ok) {
+    throw new Error(`Unable to load conversations (HTTP ${response.status})`)
+  }
+
+  const contentType = response.headers.get('content-type') ?? ''
+
+  if (!contentType.includes('application/json')) {
+    throw new Error('The server returned an unexpected response. You may need to sign in.')
+  }
+
+  return response.json()
+}
+```
+
+This separation gives the API function responsibility for HTTP communication and response validation. The React component decides when to call it and what to do with the returned data.
+
+The function accepts an optional `AbortSignal`. The caller creates and owns the controller; the API function simply passes the signal to `fetch`.
+
+### Vite development proxy
+
+The frontend calls the relative path `/api/conversations`. Vite's development server proxies requests beginning with `/api` to `http://localhost:8080`.
+
+The browser sends the request to the Vite origin. Vite forwards it to the AI Host. This avoids a cross-origin browser request during local development; it is not a production reverse proxy or an authentication mechanism.
+
+### State ownership and effect
+
+`App` owns the conversation list and its loading/error state because the data may later be needed by both the sidebar and chat workspace:
+
+```jsx
+const [conversations, setConversations] = useState([])
+const [conversationsLoading, setConversationsLoading] = useState(true)
+const [conversationsError, setConversationsError] = useState('')
+```
+
+The effect loads the list when `App` mounts:
+
+```jsx
+useEffect(() => {
+  const controller = new AbortController()
+
+  async function loadConversations() {
+    try {
+      setConversationsLoading(true)
+      setConversationsError('')
+
+      const data = await getConversations(controller.signal)
+      setConversations(data)
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        setConversationsError(error.message)
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setConversationsLoading(false)
+      }
+    }
+  }
+
+  loadConversations()
+
+  return () => controller.abort()
+}, [])
+```
+
+Key runtime details:
+
+1. React commits the initial UI, then runs the effect setup.
+2. The setup creates an `AbortController`; its signal is passed through the API function to `fetch`.
+3. The async function awaits the HTTP response processing and then updates React state with the parsed conversations.
+4. State updates schedule renders. The sidebar receives the current list and loading/error values as props.
+5. If the component unmounts, cleanup aborts the in-flight request. The `AbortError` is expected cancellation, not an application failure.
+6. The `finally` block avoids changing loading state after the request has been aborted.
+
+The empty dependency array is appropriate for this initial list-loading effect because it does not depend on the selected conversation. A separate effect will later load messages when the selected conversation changes.
+
+### Sidebar rendering
+
+The parent passes data down:
+
+```jsx
+<Sidebar
+  conversations={conversations}
+  isLoading={conversationsLoading}
+  error={conversationsError}
+/>
+```
+
+The sidebar renders one of four states:
+- Loading message while the request is in progress.
+- Error message if the request fails.
+- Empty state when the request succeeds but returns an empty array.
+- Conversation list when data is available.
+
+Each list item uses `conversation.conversationId` as its React key. The key gives React a stable identity for each item when the list changes.
+
+### Why use AbortController?
+
+Aborting a fetch rejects its Promise with an `AbortError`. Cleanup prevents an obsolete request from continuing after the component no longer needs it. This also makes the effect resilient to React Strict Mode's development-only extra setup/cleanup cycle: the first request can be aborted before the second setup starts.
+
+Cancellation is not the same as undoing work already completed on the server. It tells the browser to stop waiting for or processing that client-side request; it cannot guarantee that a server operation already received has been rolled back.
+
+### Important boundaries and pending verification
+
+- The Vite proxy currently covers `/api` requests. OAuth2 login initiation and callback paths are not yet configured through the proxy; authentication integration remains a separate task.
+- The AI Host protects API endpoints with authentication. A valid AI Host session is required for the conversation list to load.
+- The current code has been committed to the feature branch, but local build, lint and authenticated browser behaviour must still be verified by running the application.
+- React Strict Mode may produce an extra setup/cleanup cycle in development. The abort cleanup is intentional; do not remove it merely to hide a duplicate request in the Network panel.
+
+### Revision questions
+
+1. Why does `App` own the conversations state instead of `Sidebar`?
+2. Why is the API call in `useEffect`, while a future chat submission should be initiated by the submit event handler?
+3. What does `response.json()` return, and why do we check `response.ok` first?
+4. Why does the API function accept an `AbortSignal`?
+5. What happens when the effect cleanup calls `controller.abort()`?
+6. Why should the selected conversation not be a dependency of the initial conversation-list effect?
+7. Why is a Vite proxy not a substitute for authentication or a production reverse proxy?
