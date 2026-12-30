@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import './App.css'
 import Icon from './components/common/Icon'
 import Sidebar from './components/sidebar/Sidebar'
@@ -25,7 +26,7 @@ const suggestions = [
 
 function SuggestionCard({ suggestion }) {
   return (
-    <button className="suggestion-card">
+    <button className="suggestion-card" type="button">
       <span className="suggestion-icon"><Icon name={suggestion.icon} size={19} /></span>
       <span className="suggestion-copy">
         <strong>{suggestion.title}</strong>
@@ -54,21 +55,47 @@ function WelcomePanel() {
   )
 }
 
-function MessageComposer() {
+function MessageList({ messages }) {
+  return (
+    <div className="message-list" aria-live="polite">
+      {messages.map((message) => (
+        <div className="message-row" key={message.id}>
+          <div className="message-avatar">YU</div>
+          <div className="message-bubble">
+            <span className="message-author">You</span>
+            <p>{message.content}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function MessageComposer({ message, onMessageChange, onSubmit }) {
+  function handleKeyDown(event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      event.currentTarget.form.requestSubmit()
+    }
+  }
+
   return (
     <div className="composer-area">
-      <form className="message-composer" onSubmit={(event) => event.preventDefault()}>
+      <form className="message-composer" onSubmit={onSubmit}>
         <textarea
           aria-label="Message"
           placeholder="Ask anything about your orders..."
           rows={1}
+          value={message}
+          onChange={(event) => onMessageChange(event.target.value)}
+          onKeyDown={handleKeyDown}
         />
         <div className="composer-toolbar">
           <button type="button" className="icon-button attach-button" aria-label="Attach a file">
             <Icon name="paperclip" size={19} />
           </button>
           <span className="composer-hint">Enter to send · Shift + Enter for a new line</span>
-          <button type="submit" className="send-button" aria-label="Send message" disabled>
+          <button type="submit" className="send-button" aria-label="Send message" disabled={!message.trim()}>
             <Icon name="send" size={17} />
           </button>
         </div>
@@ -79,6 +106,22 @@ function MessageComposer() {
 }
 
 function App() {
+  const [message, setMessage] = useState('')
+  const [messages, setMessages] = useState([])
+
+  function handleSubmit(event) {
+    event.preventDefault()
+
+    const content = message.trim()
+    if (!content) return
+
+    setMessages((previousMessages) => [
+      ...previousMessages,
+      { id: crypto.randomUUID(), content },
+    ])
+    setMessage('')
+  }
+
   return (
     <div className="app-shell">
       <Sidebar />
@@ -86,12 +129,16 @@ function App() {
         <header className="workspace-header">
           <div className="mobile-brand"><span className="brand-mark"><Icon name="package" size={19} /></span> Orderly</div>
           <span className="workspace-title">New conversation</span>
-          <div className="connection-status"><span /> Assistant</div>
+          <div className="connection-status"><span /> Local demo</div>
         </header>
         <section className="chat-content" aria-label="Conversation">
-          <WelcomePanel />
+          {messages.length === 0 ? <WelcomePanel /> : <MessageList messages={messages} />}
         </section>
-        <MessageComposer />
+        <MessageComposer
+          message={message}
+          onMessageChange={setMessage}
+          onSubmit={handleSubmit}
+        />
       </main>
     </div>
   )
