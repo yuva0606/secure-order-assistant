@@ -1,6 +1,6 @@
 import Icon from '../common/Icon'
 
-export default function Sidebar() {
+export default function Sidebar({ conversations, isLoading, error }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -24,10 +24,36 @@ export default function Sidebar() {
 
       <div className="history-section">
         <p className="section-label">YOUR WORKSPACE</p>
-        <div className="history-empty">
-          <Icon name="message" size={19} />
-          <span>Your conversations will appear here.</span>
-        </div>
+
+        {isLoading && (
+          <div className="history-message">Loading conversations...</div>
+        )}
+
+        {!isLoading && error && (
+          <div className="history-message history-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        {!isLoading && !error && conversations.length === 0 && (
+          <div className="history-empty">
+            <Icon name="message" size={19} />
+            <span>Your conversations will appear here.</span>
+          </div>
+        )}
+
+        {!isLoading && !error && conversations.length > 0 && (
+          <ul className="conversation-list">
+            {conversations.map((conversation) => (
+              <li key={conversation.conversationId}>
+                <button className="conversation-item" type="button">
+                  <Icon name="message" size={17} />
+                  <span>{conversation.title || 'New conversation'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="sidebar-bottom">
