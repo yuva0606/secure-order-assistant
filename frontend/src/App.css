@@ -239,3 +239,38 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+
+/* Conversation selection and history messages */
+.conversation-item-active {
+  color: var(--ink);
+  background: var(--hover);
+  border-color: var(--line-strong);
+}
+
+.conversation-feedback {
+  margin: auto;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.conversation-feedback-error {
+  color: #e08b83;
+}
+
+.message-row-assistant {
+  justify-content: flex-start;
+}
+
+.message-row-user {
+  justify-content: flex-end;
+}
+
+.message-row-assistant .message-bubble {
+  background: var(--panel);
+}
+
+.message-row-user .message-bubble {
+  background: var(--panel-raised);
+}
