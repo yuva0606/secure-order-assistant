@@ -3,7 +3,6 @@ package com.example.secure_order_assistant.ai.controller;
 import com.example.secure_order_assistant.ai.dto.ConversationMessageResponse;
 import com.example.secure_order_assistant.ai.dto.ConversationResponse;
 import com.example.secure_order_assistant.security.CurrentUserProvider;
-import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.session.Session;
@@ -23,94 +22,61 @@ import java.util.List;
 @RequestMapping("/api/conversations")
 public class ConversationController {
 
-    private CurrentUserProvider currentUserProvider;
-    private SessionService sessionService;
+    private final CurrentUserProvider currentUserProvider;
+    private final SessionService sessionService;
 
     public ConversationController(CurrentUserProvider currentUserProvider, SessionService sessionService) {
         this.currentUserProvider = currentUserProvider;
         this.sessionService = sessionService;
     }
 
-    @GetMapping()
+    @GetMapping
     public List<ConversationResponse> getConversations() {
-        List<Session> conversationList = sessionService.findByMetadata(
+        String userId = String.valueOf(currentUserProvider.getCurrentUserId());
+        String sessionPrefix = userId + ":";
+
+        List<Session> sessions = sessionService.findByMetadata(
                 SessionAttributes.PRINCIPAL_NAME,
-                String.valueOf(currentUserProvider.getCurrentUserId())
+                userId
         );
 
-        List<ConversationResponse> list = new ArrayList<>();
-        for (Session session : conversationList) {
-            System.out.println("Session ID: " + session.id());
-            System.out.println("Created At: " + session.createdAt());
-            System.out.println("Expires At: " + session.expiresAt());
-            list.add(new ConversationResponse(session.id(), (String) session.metadata().get("title"), session.createdAt(), session.expiresAt()));
+        List<ConversationResponse> conversations = new ArrayList<>();
+        for (Session session : sessions) {
+            if (!session.id().startsWith(sessionPrefix)) {
+                continue;
+            }
+
+            String conversationId = session.id().substring(sessionPrefix.length());
+            conversations.add(new ConversationResponse(
+                    conversationId,
+                    (String) session.metadata().get("title"),
+                    session.createdAt(),
+                    session.expiresAt()
+            ));
         }
 
-
-//        List<SessionEvent> events = sessionService.getEvents(conversationList.get(0).id());
-//
-//        for (SessionEvent event : events) {
-//
-//            System.out.println("---------Event----------- : ");
-//
-//            System.out.println("event.getId() - " + event.getId());
-//            System.out.println("event.getType() - " + event.getType());
-//            System.out.println("event.hasMessage() - " + event.hasMessage());
-//            System.out.println("event.getPayload() - " + event.getPayload());
-//            System.out.println("event.getMetadata() - " + event.getMetadata());
-//
-//            if (event.hasMessage()) {
-//                System.out.println("event.getMessageType() - " + event.getMessageType());
-//                System.out.println("event.getMessage() - " + event.getMessage());
-//            }
-//
-//            System.out.println("event.hasToolCalls() - " + event.hasToolCalls());
-//            System.out.println("event.isSynthetic() - " + event.isSynthetic());
-//
-//        }
-
-        return list;
+        return conversations;
     }
 
     @GetMapping("/{conversationId}/messages")
     public List<ConversationMessageResponse> getConversationMessages(
             @PathVariable String conversationId) {
 
-        Long userId = currentUserProvider.getCurrentUserId();
-
-        // 1. Find the session
-        Session session = sessionService.findById(conversationId);
-
-        // 2. Verify ownership
-        if (session == null ||
-                !String.valueOf(userId).equals(
-                        session.metadata().get(SessionAttributes.PRINCIPAL_NAME))) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
-
-        // 3. Retrieve the complete event log
+        Session session = findOwnedSession(conversationId);
         List<SessionEvent> events = sessionService.getEvents(session.id());
-
-        // 4. Transform events into our API response
         List<ConversationMessageResponse> messages = new ArrayList<>();
 
         for (SessionEvent event : events) {
-
-            // Ignore events that don't represent actual chat messages.
             if (!event.hasMessage() || event.isSynthetic()) {
                 continue;
             }
 
             MessageType messageType = event.getMessageType();
-
-            // We only want user and assistant messages.
-            if (messageType != MessageType.USER &&
-                    messageType != MessageType.ASSISTANT) {
+            if (messageType != MessageType.USER && messageType != MessageType.ASSISTANT) {
                 continue;
             }
 
             Message message = event.getMessage();
-
             String content = message.getText();
 
             if (content == null || content.isBlank()) {
@@ -130,24 +96,27 @@ public class ConversationController {
 
     @DeleteMapping("/{conversationId}")
     public ResponseEntity<Void> deleteConversation(@PathVariable String conversationId) {
-        Long userId = currentUserProvider.getCurrentUserId();
-
-        Session session = sessionService.findById(conversationId);
-
-        if (session == null ||
-                !String.valueOf(userId).equals(
-                        session.metadata().get(SessionAttributes.PRINCIPAL_NAME))) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
-        sessionService.delete(conversationId);
-
+        Session session = findOwnedSession(conversationId);
+        sessionService.delete(session.id());
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/expired/{before}")
     public String deleteExpiredConversations(@PathVariable Instant before) {
         int deleted = sessionService.deleteExpiredSessions(before);
+        return deleted + (deleted == 1 ? " conversation is deleted" : " conversations are deleted");
+    }
 
-        return deleted + deleted <= 1 ? "is " : "are " + "deleted";
+    private Session findOwnedSession(String conversationId) {
+        String userId = String.valueOf(currentUserProvider.getCurrentUserId());
+        String sessionId = userId + ":" + conversationId;
+        Session session = sessionService.findById(sessionId);
+
+        if (session == null ||
+                !userId.equals(session.metadata().get(SessionAttributes.PRINCIPAL_NAME))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+
+        return session;
     }
 }
