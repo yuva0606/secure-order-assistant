@@ -900,3 +900,41 @@ After pulling the feature branch:
 4. What is the difference between `pushState` and simply changing React state?
 5. Why does the message area need `overflow-y: auto`?
 6. Why can `min-height: 0` matter inside a flex layout?
+
+
+## 9. Automatic scrolling and chat layout refinement
+
+### Scroll to the newest message
+
+The `MessageList` component now owns a ref to a small element at the end of the message list:
+
+```jsx
+const bottomRef = useRef(null)
+
+useEffect(() => {
+  bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+}, [messages, isSending])
+```
+
+The effect runs after the message list has been rendered when its messages or sending state changes. It asks the browser to scroll the bottom marker into view, which moves the enclosing scrollable chat content to the newest message or typing indicator.
+
+The optional chaining (`?.`) avoids calling the method if the element is not mounted yet. The ref points to a DOM element; changing a ref does not itself trigger a React render.
+
+This first implementation always follows new content. A future refinement could detect whether the user has manually scrolled upward and avoid pulling them back to the bottom until they return to the latest messages.
+
+### Layout refinements
+
+- The conversation header was reduced from 65px to 54px on desktop and 50px on narrow screens.
+- The chat content's top and bottom padding was reduced.
+- The composer area's bottom padding was reduced to bring it closer to the message region.
+- The composer remains outside the scrollable message region.
+
+The scrollbar thumb represents the visible portion of the scrollable content. When the conversation is longer than the available message viewport, the thumb will be shorter than the track. This is expected; it does not mean the application itself is only half-height.
+
+### Learner checkpoint
+
+1. What does `useRef` provide that ordinary state does not need to provide here?
+2. Why does changing `messages` cause the scrolling effect to run?
+3. What does `scrollIntoView({ block: 'end' })` ask the browser to do?
+4. Why is the composer outside the scrollable message container?
+5. Why might always auto-scrolling become annoying when a user is reading older messages?
