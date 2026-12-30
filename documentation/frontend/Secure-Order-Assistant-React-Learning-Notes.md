@@ -938,3 +938,62 @@ The scrollbar thumb represents the visible portion of the scrollable content. Wh
 3. What does `scrollIntoView({ block: 'end' })` ask the browser to do?
 4. Why is the composer outside the scrollable message container?
 5. Why might always auto-scrolling become annoying when a user is reading older messages?
+
+
+## 10. Rendering assistant responses as Markdown
+
+### Why plain text was insufficient
+
+The chat UI originally rendered message content inside a paragraph:
+
+```jsx
+<p>{message.content}</p>
+```
+
+React escapes and displays the string as text. It does not interpret Markdown markers such as `**bold**`, list syntax, headings, or table separators. This is desirable for ordinary text, but AI responses commonly contain Markdown formatting.
+
+### Dependencies
+
+The frontend now uses:
+- `react-markdown`: parses Markdown and renders the resulting structure as React elements.
+- `remark-gfm`: extends Markdown parsing with GitHub Flavored Markdown features such as tables, strikethrough, task lists, and autolinks.
+
+Install the dependencies from the `frontend` directory:
+
+```bash
+npm install
+```
+
+This updates `package-lock.json` to record the exact dependency resolution. Commit the updated lockfile with the dependency changes. On subsequent clean installs, use `npm ci`.
+
+### Component separation
+
+Markdown rendering is isolated in `src/components/common/MarkdownContent.jsx`. The message list supplies the message content, while the reusable component owns Markdown parsing and the custom rendering rules.
+
+The `remarkPlugins` prop configures the parser extension. The `components` prop allows selected Markdown elements to be rendered with application-specific React elements and CSS classes.
+
+The renderer customises links to open in a new tab with `rel="noopener noreferrer"`. Tables are wrapped in a horizontally scrollable container so wide tables do not expand the chat bubble or the whole page.
+
+### Security boundary
+
+Do not replace this implementation with `dangerouslySetInnerHTML` or manually inject raw HTML from the assistant. `react-markdown` renders Markdown as React elements and does not enable raw HTML parsing by default. Keep that default. External links still need sensible browser attributes, and any future feature that enables raw HTML or custom URL handling requires a separate security review.
+
+### Verification
+
+After installing dependencies:
+1. Run `npm run build` and `npm run lint`.
+2. Test bold and italic text.
+3. Test ordered and unordered lists.
+4. Test a Markdown table and confirm it scrolls horizontally when wide.
+5. Test inline code and fenced code blocks.
+6. Test a normal external link.
+7. Confirm ordinary text and existing conversation history still render correctly.
+
+### Learner checkpoint
+
+1. Why did the original JSX paragraph display Markdown markers literally?
+2. What does `react-markdown` do with the Markdown string?
+3. What additional syntax does `remark-gfm` support?
+4. Why is Markdown rendering in a separate reusable component?
+5. Why do we keep raw HTML parsing disabled?
+6. Why does the table need a horizontally scrollable wrapper?
