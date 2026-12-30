@@ -765,3 +765,87 @@ If the API returns 401, the frontend initiates a full-page navigation to `/oauth
 4. Why does the frontend still need the backend ownership check?
 5. Why do we use `eventId` as the React key?
 6. Why are `USER` and `ASSISTANT` rendered differently?
+
+
+## 7. Sending messages to the AI Host
+
+### Backend chat contract
+
+The AI Host exposes:
+
+```http
+POST /api/ai/chat
+Content-Type: application/json
+```
+
+Request body:
+
+```json
+{
+  "query": "Show me my recent orders.",
+  "conversationId": "a-client-generated-uuid"
+}
+```
+
+The controller returns the assistant response as a plain string, so the frontend reads it with `response.text()`, not `response.json()`.
+
+### Public conversation ID versus internal session ID
+
+The browser uses a conversation ID that is independent of the authenticated user. For example:
+
+```text
+Frontend conversationId: 550e8400-e29b-41d4-a716-446655440000
+Authenticated userId:    101
+Spring AI sessionId:      101:550e8400-e29b-41d4-a716-446655440000
+```
+
+The AI Host constructs the internal session ID using the authenticated user ID and the client-provided conversation ID. The frontend must send only the public conversation ID; it must never construct or send the user ID.
+
+The conversation list API now removes the authenticated user's `userId:` prefix before returning `conversationId`. The message retrieval and deletion endpoints reconstruct the internal ID from the authenticated user ID and public conversation ID, then verify ownership. This keeps the ID contract consistent across listing, selecting, sending messages, retrieving history, and deleting a conversation.
+
+### API layer
+
+`sendChatMessage({ query, conversationId, signal })` sends a JSON POST request to `/api/ai/chat`. It:
+- Sets the JSON content type.
+- Serializes the request body with `JSON.stringify`.
+- Includes same-origin session credentials.
+- Handles 401 as an authentication-required error.
+- Checks other non-success HTTP statuses.
+- Reads the successful response as text because the controller returns a Java String.
+
+### New versus existing conversations
+
+- Existing conversation: reuse `selectedConversationId`.
+- New conversation: generate a UUID in the browser with `crypto.randomUUID()` when the first message is submitted.
+- The frontend does not call a separate create-conversation endpoint. The first successful chat request causes Spring AI session memory to create the session.
+- After the first response, the frontend selects the new conversation and refreshes the conversation list.
+
+A draft conversation ID is retained while a new conversation's request is pending, so a failed request does not immediately discard the identifier.
+
+### UI state and optimistic rendering
+
+The submit event handler initiates the POST because the request is a direct consequence of the user's action. It does not need an effect.
+
+The UI adds the user's message immediately, sets the sending state, and displays a temporary assistant “Thinking...” indicator. When the response arrives, it adds the assistant message and refreshes the sidebar list.
+
+For a new conversation, draft messages are held separately until the backend successfully creates the session. Then the new conversation becomes selected and the existing message-loading effect retrieves the persisted message history.
+
+For an existing conversation, the user and assistant messages are appended to the currently displayed messages. The backend remains the durable source of truth; switching away and selecting the conversation again retrieves persisted history.
+
+### Error and loading behaviour
+
+- The send button and textarea are disabled while a request is in progress.
+- A 401 initiates the existing full-page OAuth2 login flow.
+- Other HTTP/network errors are shown in the chat workspace.
+- The temporary loading indicator is removed when the request finishes.
+- A request error does not prove that the server performed no work: a network failure can happen after the server has received or processed a request. Avoid blindly retrying non-idempotent chat requests without considering that possibility.
+
+### Learner checkpoint
+
+1. Why does the browser send a public conversation ID rather than the internal Spring AI session ID?
+2. How does the backend prevent one user from accessing another user's session?
+3. Why do we call `response.text()` instead of `response.json()` for the chat response?
+4. Why is the POST request started in the submit event handler rather than a `useEffect`?
+5. Why do we generate the UUID on the frontend for a new conversation?
+6. What is optimistic rendering, and why do we show the user's message before the AI response arrives?
+7. Why do we refresh the conversation list after the first successful message?
