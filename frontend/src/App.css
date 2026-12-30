@@ -129,3 +129,58 @@
   .composer-area { width: calc(100% - 32px); padding-bottom: 13px; }
   .composer-hint { font-size: 9px; }
 }
+
+
+/* Local chat interaction */
+.message-list {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: min(100%, 720px);
+  margin: auto;
+  align-self: stretch;
+  padding: 12px 0 30px;
+}
+
+.message-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.message-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #e7d6c3;
+  background: #594839;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.message-bubble {
+  min-width: 0;
+  max-width: min(85%, 590px);
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px 13px 13px;
+  background: var(--panel);
+}
+
+.message-author {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.message-bubble p {
+  margin: 5px 0 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
