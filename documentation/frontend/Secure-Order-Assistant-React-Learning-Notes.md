@@ -966,17 +966,105 @@ npm install
 
 This updates `package-lock.json` to record the exact dependency resolution. Commit the updated lockfile with the dependency changes. On subsequent clean installs, use `npm ci`.
 
-### Component separation
+### Component separation and actual implementation
 
-Markdown rendering is isolated in `src/components/common/MarkdownContent.jsx`. The message list supplies the message content, while the reusable component owns Markdown parsing and the custom rendering rules.
+Markdown rendering is isolated in `src/components/common/MarkdownContent.jsx`:
 
-The `remarkPlugins` prop configures the parser extension. The `components` prop allows selected Markdown elements to be rendered with application-specific React elements and CSS classes.
+```jsx
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 
-The renderer customises links to open in a new tab with `rel="noopener noreferrer"`. Tables are wrapped in a horizontally scrollable container so wide tables do not expand the chat bubble or the whole page.
+export default function MarkdownContent({ content }) {
+  return (
+    <div className="markdown-content">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          a: ({ node, ...props }) => (
+            <a {...props} target="_blank" rel="noopener noreferrer" />
+          ),
+          table: ({ node, ...props }) => (
+            <div className="markdown-table-wrapper">
+              <table {...props} />
+            </div>
+          ),
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
+  )
+}
+```
 
-### Security boundary
+The message list supplies the content string. `MarkdownContent` owns the Markdown-specific rendering rules, keeping that concern reusable and separate from message-list layout.
 
-Do not replace this implementation with `dangerouslySetInnerHTML` or manually inject raw HTML from the assistant. `react-markdown` renders Markdown as React elements and does not enable raw HTML parsing by default. Keep that default. External links still need sensible browser attributes, and any future feature that enables raw HTML or custom URL handling requires a separate security review.
+### What happens inside the Markdown renderer
+
+The processing path can be understood as:
+
+```text
+Markdown string
+      |
+      v
+remark parser
+      |
+      v
+mdast (Markdown syntax tree)
+      |
+      v
+remark plugins (remark-gfm)
+      |
+      v
+react-markdown renderer
+      |
+      v
+React elements
+      |
+      v
+React DOM / browser DOM
+```
+
+- Markdown is parsed into an mdast (Markdown Abstract Syntax Tree), a structured representation of the document.
+- `remark-gfm` extends the Markdown syntax recognised by the parser, including tables, task lists, strikethrough and autolinks.
+- `react-markdown` turns the parsed structure into React elements. React then renders those elements into the browser DOM.
+- The Unified ecosystem provides a configurable processing pipeline; remark is the Markdown-focused part of that ecosystem.
+
+This is not simply a string replacement operation. The renderer understands the document structure and creates corresponding elements such as headings, paragraphs, lists, links and tables.
+
+### Understanding the `components` prop
+
+The `components` prop maps Markdown element types to custom React components or render functions.
+
+For example:
+
+```jsx
+a: ({ node, ...props }) => (
+  <a {...props} target="_blank" rel="noopener noreferrer" />
+)
+```
+
+- The `a` key customises how Markdown links are rendered.
+- The function receives properties for the generated link, including `node` metadata.
+- `node` is destructured out because this implementation does not need it.
+- `...props` collects the remaining properties into an object.
+- `<a {...props} />` uses JSX spread syntax to forward those properties to the actual anchor element.
+- The explicit `target` and `rel` attributes apply the chosen new-tab behaviour and opener isolation.
+
+The table customisation wraps the generated `<table>` in a `div` with the `markdown-table-wrapper` class. CSS can make this wrapper horizontally scrollable. The wrapper contains the overflow, preventing a wide table from expanding the chat bubble or page.
+
+### Raw HTML and XSS considerations
+
+Raw HTML inside Markdown is not enabled by default in this implementation. The `rehypeRaw` plugin is not configured.
+
+These concepts are related but not interchangeable:
+
+- `rehypeRaw` parses raw HTML embedded in Markdown as part of the Markdown processing pipeline. Enabling it means HTML from the Markdown source can become part of the rendered structure and requires a security review, especially when content comes from an AI model or another untrusted source.
+- `dangerouslySetInnerHTML` is a React escape hatch that asks React to assign an HTML string to an element's `innerHTML`. The browser then parses that string as HTML. It bypasses React's normal text-escaping behaviour for that content.
+
+Normal React text rendering treats a string as text rather than interpreting it as HTML. Markdown rendering through `react-markdown` produces React elements and keeps raw HTML disabled by default. This reduces the attack surface, but it does not prove that the entire application is XSS-proof. URL handling, any custom plugins or renderers, dependencies and future changes still need appropriate review.
+
+Authentication, authorisation and CSRF protections address different security concerns; they do not automatically prevent an XSS vulnerability. Keep raw HTML disabled unless there is a clear requirement and a reviewed sanitisation strategy.
 
 ### Verification
 
@@ -1003,35 +1091,135 @@ After installing dependencies:
 
 ### Distinguishing failure types
 
-The API module now centralises HTTP and network handling in `fetchResponse`. This keeps the three API functions consistent.
+The API module centralises HTTP and network handling in `fetchResponse`. This keeps the three API functions consistent and prevents each endpoint function from duplicating the same response checks.
 
-- A **401 response** becomes an `AuthenticationRequiredError`. The app starts the OAuth2 login flow.
-- A **network failure** (a rejected fetch represented by a `TypeError`) becomes a `NetworkError` with a connection-oriented message.
-- Other **non-2xx HTTP responses** become an `ApiError` containing the HTTP status.
-- A **5xx response** receives a server-error message, while **429** tells the user to wait before trying again.
-- An **AbortError** is rethrown unchanged. Aborting an obsolete request is expected control flow, not a failure to show to the user.
+The implementation defines custom error types:
+
+- `ApiError` extends JavaScript's built-in `Error` and stores the HTTP status in a `status` property.
+- `NetworkError` also extends `Error` and supplies a stable, user-facing connection message.
+- The 401 branch creates an ordinary `Error`, assigns it the name `AuthenticationRequiredError`, and throws it. It is identified by its `name` in the calling code.
+
+In a custom error constructor, `super(message)` invokes the parent `Error` constructor and initialises the inherited error message. It must run before the subclass accesses `this`. For example, `this.status = status` adds a status property to the particular `ApiError` instance; it is not a built-in `Error` property.
+
+The shared response helper handles outcomes as follows:
+
+- A rejected `fetch` with `AbortError` is rethrown unchanged. Cancellation is expected control flow when an obsolete request is aborted.
+- A rejected `fetch` with `TypeError` is converted into `NetworkError`.
+- A received HTTP 401 response becomes `AuthenticationRequiredError`.
+- Other non-success HTTP responses become `ApiError` instances. A 5xx response gets a general server-error message, 429 gets a rate-limit message, and other statuses use the endpoint's fallback message and include the status.
+- A successful response is returned to the endpoint function, which reads JSON or text according to that endpoint's response contract.
+
+A key browser detail: `fetch()` normally resolves with a `Response` for HTTP error statuses such as 400 or 500. It does not reject merely because the status is non-2xx. That is why the code explicitly checks `response.ok`. A network-level failure, by contrast, can reject the fetch promise before a usable response is received.
 
 The API module does not attempt to parse arbitrary server error bodies. Those bodies may be plain text, JSON, or an HTML error page, so the frontend uses stable, user-facing messages instead of displaying potentially confusing implementation details.
 
+### Error propagation through the layers
+
+The chat request follows this path:
+
+```text
+App.jsx: handleSubmit()
+        |
+        | await sendChatMessage(...)
+        v
+conversations.js: sendChatMessage()
+        |
+        | await fetchResponse(...)
+        v
+conversations.js: fetchResponse()
+        |
+        | throws NetworkError / ApiError /
+        | AuthenticationRequiredError
+        v
+sendChatMessage() promise rejects
+        |
+        v
+handleSubmit() catch(error)
+        |
+        v
+UI-specific recovery
+```
+
+`sendChatMessage` does not catch errors from `fetchResponse`, so they propagate through its rejected promise. The `await sendChatMessage(...)` expression in `handleSubmit` throws the rejection inside the surrounding `try`, where the error is caught.
+
+An error does not need to be caught at every function boundary. It can propagate until it reaches a `try-catch` that can handle it.
+
+### Separation of responsibilities
+
+The API layer understands HTTP and browser request failures and converts them into meaningful error objects. The UI layer decides what action to take.
+
+For example, `handleSubmit` does not need to distinguish `NetworkError` from `ApiError` for its normal failed-send recovery. Both lead to removing the unconfirmed optimistic message, restoring the user's text and displaying an error. It treats `AuthenticationRequiredError` differently because that case requires navigation to the login flow.
+
+This separation means the UI can respond to categories of failure without duplicating low-level HTTP handling.
+
+### Authentication failure and browser navigation
+
+The 401 branch in `fetchResponse` does not itself navigate. It throws an `AuthenticationRequiredError`. The relevant catch block in `App.jsx` performs the navigation:
+
+```javascript
+if (error.name === 'AuthenticationRequiredError') {
+  window.location.assign('/oauth2/authorization/identity-server')
+  return
+}
+```
+
+This starts the application's OAuth2 login flow through a full-page browser navigation. `location.assign(url)` and assigning to `location.href` both navigate and leave the current page in the browser's history. `location.replace(url)` navigates without retaining the current page as a history entry.
+
+A 401 means the request was not accepted as authenticated. An expired session or token may be the underlying reason, but the status alone does not tell the frontend exactly why authentication failed. The frontend relies on the server's authentication flow rather than trying to manage OAuth tokens itself.
+
 ### Preserve the user's message after a failed send
 
-The chat handler adds a user message optimistically before the server responds. If the request fails, the app now removes that unconfirmed message from the visible transcript and restores its text to the composer.
+The chat handler adds a user message optimistically before the server responds. If the request fails, the app removes that unconfirmed message from the visible transcript and restores its text to the composer:
 
-This avoids showing the same text both as a chat message and in the input box. The user can review or edit the text before taking another action.
+- For a new conversation, it removes the optimistic item from `draftMessages`.
+- For an existing conversation, it removes the item from `conversationMessages`.
+- It restores the original trimmed query with `setMessage(query)`, allowing the user to review or edit it.
+- It sets `sendError`, which causes the error message to render.
+- The `finally` block calls `setIsSending(false)` regardless of success or failure, so the composer is no longer stuck in its sending state.
+
+The optimistic item is identified by its locally generated `eventId`. The filter removes only that item rather than clearing the whole message collection.
+
+The handler also treats refreshing the sidebar as a separate operation after a successful chat response. If that refresh fails, it reports that the reply was received but the conversation list could not be refreshed. It does not incorrectly turn a successful chat submission into a failed one.
 
 ### Why there is no automatic retry
 
-A network failure does not prove that the server did not process the POST request. For example, the AI Host might finish processing the message but the response could be lost before it reaches the browser.
+A network failure does not prove that the server did not process the POST request. For example, the AI Host might finish processing the message and persist conversation events, but the response could be lost before it reaches the browser.
 
 Automatically retrying could therefore create a second chat turn. The UI warns the user that the request may have reached the server and recommends checking conversation history before sending again. This is a cautious user experience, not a guarantee of exactly-once processing.
 
-A stronger future solution would add server-side idempotency: the browser would send a unique request ID, and the backend would store and recognise that ID so the same logical submission could not be processed twice.
+### Idempotency keys: the possible future improvement
+
+An idempotency key is a unique identifier for one logical operation. The frontend would generate a key for the original submission and retain it when retrying that same submission. It must not generate a new key for each retry: a new key would make the retry look like a different operation.
+
+The backend would need to store or otherwise track processed keys and associate them with the operation's result. When it receives the same key again, it can recognise the retry and avoid performing the operation a second time, typically returning the stored result.
+
+React does not automatically identify duplicate HTTP requests. The application code would retain and resend the same key, while the backend would enforce the idempotency rule. This mechanism is not currently implemented in the Secure Order Assistant; it is a possible future enhancement.
+
+### Accessible error announcements
+
+The send-error UI uses:
+
+```jsx
+{sendError && (
+  <p className="error-message" role="alert">
+    {sendError}
+  </p>
+)}
+```
+
+`role="alert"` is an ARIA role that identifies an important, dynamically updated message that assistive technologies such as screen readers should announce. This helps communicate an error when it appears without requiring the user to locate it visually.
+
+A related role is `role="status"`, which is intended for advisory information or status updates that generally should not interrupt the user's current activity. An error that needs prompt attention may use `alert`; a non-urgent update such as a successful save message may be better represented as a status. These roles communicate semantics to assistive technology; they do not themselves implement the application's error state or styling.
 
 ### Learner checkpoint
 
-1. Why does `fetch` rejecting with a `TypeError` differ from receiving an HTTP 500 response?
+1. Why does `fetch` resolving with an HTTP 500 response differ from `fetch` rejecting because of a network failure?
 2. Why should an `AbortError` not be displayed as a normal failure?
-3. Why does the API layer centralise response handling?
-4. Why is a 401 handled differently from a 403 or 500?
-5. Why can a failed browser request still have been processed by the server?
-6. What problem would a server-side idempotency key solve?
+3. What does `super(message)` do in a custom error constructor?
+4. Why does `this.status = status` add a property to the custom error instance?
+5. Why can `sendChatMessage` allow an error to propagate instead of catching it?
+6. Why does `handleSubmit` handle `AuthenticationRequiredError` differently from other errors?
+7. Why can a failed browser request still have been processed by the server?
+8. Why must the same idempotency key be reused for a retry of the same logical operation?
+9. Does React itself detect duplicate requests?
+10. What does `role="alert"` communicate to assistive technologies?
